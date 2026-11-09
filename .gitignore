@@ -38,3 +38,7 @@ coverage
 .stryker-tmp
 supabase/.temp/
 supabase/.branches
+
+# Production schema dumps: reference only, never committed
+reference/baseline_raw.sql
+reference/schema_export.csv

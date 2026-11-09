@@ -12,7 +12,10 @@
 --   [x] trigger: set_hub_id_from_context (root) | inherit_hub_id (child)
 --   [x] every business unique key includes hub_id
 --   [x] RLS on, flat policies only: hub_id = (select current_hub_id()) + role check
---   [x] has_role(auth.uid(),'admin') -> has_hub_role('admin');  is_superadmin() -> is_platform_admin()
+--   [x] has_role(auth.uid(),'admin') -> has_hub_role('admin')
+--   [x] is_superadmin() -> has_hub_role('owner'): the old superadmin was the CEO; each
+--       hub's owner now holds those powers in their own hub (owner's decision,
+--       2026-11-09). has_hub_role() already lets platform admins through.
 --
 -- Porting notes
 -- * The dump prints GENERATED ALWAYS ... STORED columns as plain DEFAULTs. The
@@ -579,7 +582,7 @@ declare
   _has_any boolean := false;
   _first_paid_at timestamptz;
 begin
-  if not is_platform_admin() then
+  if _hub is null or not has_hub_role('owner') then
     raise exception 'Only the superadmin can edit invoices directly. Use request_invoice_change for approval workflow.';
   end if;
 
@@ -684,7 +687,7 @@ declare
   _enrollment_id uuid;
   _invoice_number text;
 begin
-  if not is_platform_admin() then
+  if _hub is null or not has_hub_role('owner') then
     raise exception 'Only the superadmin can delete invoices directly. Use request_invoice_change for approval workflow.';
   end if;
 

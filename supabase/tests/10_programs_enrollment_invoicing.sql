@@ -10,7 +10,7 @@
 --      -0005- invoices.
 -- =============================================================================
 begin;
-select plan(27);
+select plan(28);
 
 \set hub_a '''aaaaaaaa-0000-0000-0000-000000000001'''
 \set hub_b '''bbbbbbbb-0000-0000-0000-000000000002'''
@@ -188,6 +188,16 @@ select is((select row(hub_id, enrollment_status, user_id is null)::text
            from enrollments where lower(email) = 'new@test.local'),
           row(:hub_a::uuid, 'pending', true)::text,
           'the public enrollment lands in the slug''s hub, pending and unlinked');
+
+-- ---------------------------------------------------------------------------
+-- Old superadmin powers belong to the hub owner: a hub admin is refused
+-- (the owner's success path is tested once audit_logs exists, module 8)
+-- ---------------------------------------------------------------------------
+select pg_temp.act_as(:admin_a, :hub_a);
+select throws_ok(format($$select admin_update_invoice(%L, 1000, null)$$, :i1),
+                 'P0001', 'Only the superadmin can edit invoices directly. Use request_invoice_change for approval workflow.',
+                 'a hub admin who is not the owner cannot edit invoices directly');
+select pg_temp.act_as_owner();
 
 -- ---------------------------------------------------------------------------
 -- Sign-up and claiming
