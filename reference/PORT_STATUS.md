@@ -11,19 +11,19 @@ Migration numbers are the planned files under `supabase/migrations/20261110000NN
 |---|---|---|---|---|
 | hubs | hubs (platform) | 0001 | ported | Old `contact_email`, `logo_url` move to `hub_settings.branding`; old `plan` check (starter/growth/enterprise) not carried — `plan` is free text now |
 | superadmins | platform_admins | 0001 | ported | Renamed; data move step 20 |
-| hub_members | hub_memberships | 0001 | ported | One row per (hub, user, role). **Open:** `demo_expires_at` has no equivalent (old `has_role` refused expired demo users) |
+| hub_members | hub_memberships | 0001 | ported | One row per (hub, user, role). `demo_expires_at` dropped with its rule (owner's decision, 2026-11-09) |
 | user_roles | hub_memberships | 0001 | ported | Merged: admin/staff/student/marketing/organization → admin/staff/student/marketing/sponsor in the user's hub |
 | profiles | profiles (platform) | 0003 | ported | Old `id` column dropped (PK is `user_id`); `organization_id` moved to `organization_members` |
-| programs | programs | 0002 | ported | Full columns. Anonymous reads go through `get_public_programs(slug)` |
-| organizations | organizations | 0002 | ported | |
-| — | organization_members (new) | 0002 | ported | Sponsor → organisation link inside the hub (was `profiles.organization_id`) |
-| enrollments | enrollments | 0002 | ported | Now has `hub_id` (old: via programs). Generated columns restored. Public enrolment via `submit_public_enrollment(slug, …)`. Staff read policy comes with classrooms (module 3) |
-| invoices | invoices | 0002 | ported | `currency` filled from `hub_settings` (old default 'NGN'); number from `hub_counters` |
-| installments | installments | 0002 | ported | **Open:** `amount >= 1000` check is a naira floor. FK to bank_transactions added in module 2 |
-| payments | payments | 0002 | ported | `unique (hub_id, payment_reference)` |
-| pending_payments | pending_payments | 0002 | ported | Gained composite FKs (old table had none) |
-| custom_fields | custom_fields | 0004 enrollment_fields | todo | Enrolment form fields |
-| field_values | field_values | 0004 enrollment_fields | todo | |
+| programs | programs | 0002 | tested | Full columns. Anonymous reads go through `get_public_programs(slug)` |
+| organizations | organizations | 0002 | tested | |
+| — | organization_members (new) | 0002 | tested | Sponsor → organisation link inside the hub (was `profiles.organization_id`) |
+| enrollments | enrollments | 0002 | tested | Now has `hub_id` (old: via programs). Generated columns restored. Public enrolment via `submit_public_enrollment(slug, …)`. Staff read policy comes with classrooms (module 3) |
+| invoices | invoices | 0002 | tested | `currency` filled from `hub_settings` (old default 'NGN'); number from `hub_counters` |
+| installments | installments | 0002 | tested | `amount >= 1000` NOT VALID kept as-is (owner's decision). The data move drops it around the load and re-adds it NOT VALID, as in the old DB. FK to bank_transactions added in module 2 |
+| payments | payments | 0002 | tested | `unique (hub_id, payment_reference)` |
+| pending_payments | pending_payments | 0002 | tested | Gained composite FKs (old table had none) |
+| custom_fields | custom_fields | 0004 enrollment_fields | tested | Key unique per hub. Old shared fields (hub_id NULL) are copied into each hub by the data move. Anonymous reads via `get_public_custom_fields(slug)` |
+| field_values | field_values | 0004 enrollment_fields | tested | Upserts conflict on (hub_id, enrollment_id, field_id): app upserts must change. Old anonymous insert/update policies not ported (no caller; confirm) |
 | staff | staff | 0005 finance | todo | Needed by payroll and `get_finance_summary`; also used by classrooms |
 | expenses | expenses | 0005 finance | todo | |
 | payroll_runs | payroll_runs | 0005 finance | todo | |
@@ -48,10 +48,10 @@ Migration numbers are the planned files under `supabase/migrations/20261110000NN
 | lessons | lessons | 0007 | todo | |
 | lesson_materials | lesson_materials | 0007 | todo | |
 | schedules | schedules | 0007 | todo | `can_set_schedule` |
-| curriculums | ? | — | todo | **Ask:** legacy v1 hierarchy (curriculums → curriculum_weeks → curriculum_lessons, old_lessons); still used by `clone_curriculum_to_cohort` and `generate_attendance_session` |
-| curriculum_weeks | ? | — | todo | see curriculums |
-| curriculum_lessons | ? | — | todo | see curriculums |
-| old_lessons | ? | — | todo | see curriculums |
+| curriculums | — | — | dropped | Legacy v1 hierarchy, replaced by curricula → … → lessons (owner's decision, 2026-11-09). `clone_curriculum_to_cohort` and the old_lessons branch of `generate_attendance_session` are resolved in modules 3–4 |
+| curriculum_weeks | — | — | dropped | see curriculums |
+| curriculum_lessons | — | — | dropped | see curriculums |
+| old_lessons | — | — | dropped | see curriculums |
 | attendance_sessions | attendance_sessions | 0008 attendance_assessment | todo | |
 | attendance_records | attendance_records | 0008 | todo | `trg_block_paused_self_attendance` |
 | assignments | assignments | 0008 | todo | |
@@ -97,7 +97,7 @@ Migration numbers are the planned files under `supabase/migrations/20261110000NN
 | hub_invitations | hub_invitations | 0013 invitations | todo | Not in the work plan's list; slotted after module 8. Also finishes `handle_new_user` (admin-invite half) |
 | pending_admin_invites | pending_admin_invites | 0013 invitations | todo | |
 | staff_invitations | staff_invitations | 0013 invitations | todo | |
-| _rls_policy_backup_classroom | — | — | todo → dropped? | Proposed drop: a backup of old classroom policies, not app data. Needs OK |
+| _rls_policy_backup_classroom | — | — | dropped | Backup of old classroom policies, not app data (owner's decision, 2026-11-09) |
 | project_tracker_access | — | — | dropped | Project Tracker SSO removed (owner's decision, before this port) |
 | project_tracker_sso_codes | — | — | dropped | Same |
 
@@ -107,7 +107,7 @@ Other baseline objects
 |---|---|---|---|
 | type app_role | — | dropped | Replaced by `hub_memberships.role` text check |
 | view enrollments_needing_duplicate_review | 0002 | ported | Grouped per hub; `security_invoker` |
-| storage policies (14) | storage migration (after 0013) | todo | Paths must start `<hub_id>/`. **Open:** anonymous uploads (payment evidence, student photos) have no hub in context |
+| storage policies (14) | storage migration (after 0013) | todo | Paths start `<hub_id>/`. Anonymous callers may only INSERT, and only under the id of an existing non-suspended hub; all reads go through `current_hub_id()` (owner chose the recommended option) |
 | trigger on auth.users (`handle_new_user`) | 0002 | ported (partial) | Not in the dump (auth schema); recreated. Invite half in 0013 |
 
 ## Edge Functions
@@ -143,10 +143,26 @@ Other baseline objects
 | superadmin-daily-brief | todo | Platform-level or per hub? |
 | unsubscribe-lead | todo | |
 
-## Open questions (waiting on the owner)
+## Decisions (owner, 2026-11-09)
 
-1. **Old "superadmin" = platform admin or hub owner?** The rule maps `is_superadmin()` → `is_platform_admin()`, so in 0002 only a platform admin can call `admin_update_invoice` / `admin_delete_invoice`. In the old system the superadmin was also FutureLabs's CEO, and the same check gates the certificate fee override and CEO approvals. Should hub owners get these powers in their own hub?
-2. **Demo memberships:** old `hub_members.demo_expires_at` made `has_role` false after expiry. Add `expires_at` to `hub_memberships` and check it in `current_hub_id()` / `has_hub_role()` (tenancy core change), or drop the rule?
-3. **`installments.amount >= 1000`:** a naira floor. Make it a per-hub `hub_settings` value, keep it as-is, or drop it? Also: CHECK constraints still apply in replica mode, so if old rows under 1000 exist (that's why it was NOT VALID) the data move will reject them.
-4. **Legacy curriculum v1 tables** (curriculums, curriculum_weeks, curriculum_lessons, old_lessons): port or drop?
-5. **Anonymous storage uploads** (payment evidence, student photos): which hub check should apply to an upload with no signed-in user?
+1. Old superadmin powers → **hub owner** in their own hub: `is_superadmin()` → `has_hub_role('owner')` (platform admins pass too). Applies to `admin_update_invoice`, `admin_delete_invoice`, the certificate fee override and CEO approvals.
+2. Demo-membership expiry: **dropped**.
+3. `installments.amount >= 1000`: **kept** as-is (NOT VALID).
+4. Legacy curriculum v1 tables: **dropped**.
+5. `_rls_policy_backup_classroom`: **dropped**.
+6. Anonymous storage uploads: insert-only under an existing hub's id prefix.
+7. `baseline_raw.sql` / `schema_export.csv`: kept out of the repo (`.gitignore`).
+8. Extra tables placed as listed above; finance is migration 0005.
+
+## Open questions
+
+1. `field_values`: confirm the old "anyone may insert/update values on an unlinked pending enrollment" policies can go (no caller in the app; anonymous users have no hub).
+
+## Data-move notes (steps 16–18)
+
+- Old `profiles` keys on `user_id` (it also has its own `id`): 10_users must select `p.user_id`.
+- Old `enrollments.user_id` (not `student_user_id`), and old enrollments have no `hub_id`: take it from `programs.hub_id`.
+- Old `invoices` has no `amount_paid` / `issued_at`; 40 and 60 must use `enrollments.amount_paid` and the real columns.
+- Shared `custom_fields` (hub_id NULL): copy into every hub, repoint each hub's `field_values`.
+- `profiles.organization_id` → `organization_members`.
+- `installments_amount_not_placeholder`: drop before loading installments, re-add NOT VALID after.
