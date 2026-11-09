@@ -90,11 +90,11 @@ Migration numbers are the planned files under `supabase/migrations/20261110000NN
 | onboarding_deliveries | onboarding_deliveries | 0010 crm_email | tested | Steps due at 09:00 hub time (was Africa/Lagos); provider_message_id unique per hub + plain index |
 | certificates | certificates | 0011 certificates | tested | Owner = old CEO (approve, fee override with reason); code unique per hub + plain index, generator keeps codes globally unique for old printed links; verify returns the hub's branding + certificate_template |
 | certificate_requests | certificate_requests | 0011 certificates | tested | Approvers = owner or training manager; requesters = tutors, managers, hub admins; one pending request per enrollment per hub |
-| notifications | notifications | 0012 activity_audit | todo | |
-| activity_events | activity_events | 0012 | todo | |
-| activity_report_viewers | activity_report_viewers | 0012 | todo | |
-| calendar_feed_tokens | calendar_feed_tokens | 0012 | todo | Hub time zone |
-| audit_logs | audit_logs | 0012 | todo | hub_id by trigger only |
+| notifications | notifications | 0012 activity_audit | tested | Hub from request, else from enrollment_id; users see each hub's notifications only in that hub |
+| activity_events | activity_events | 0012 activity_audit | tested | Written only by trg_activity_* (12 ported; trg_activity_cohort_announcements dropped, its table is not in the schema) |
+| activity_report_viewers | activity_report_viewers | 0012 activity_audit | tested | Report is the hub owner's (decision 1); the owner grants it to the hub's admins |
+| calendar_feed_tokens | calendar_feed_tokens | 0012 activity_audit | tested | One token per (hub, user); UIDs end @<hub slug>; times in the hub's zone; legacy cohort_schedules branch dropped (table not in schema) |
+| audit_logs | audit_logs | 0012 activity_audit | tested | hub_id by trigger: request hub, else the logged entity's hub (scheduler / anonymous token pages) |
 | hub_invitations | hub_invitations | 0013 invitations | todo | Not in the work plan's list; slotted after module 8. Also finishes `handle_new_user` (admin-invite half) |
 | pending_admin_invites | pending_admin_invites | 0013 invitations | todo | |
 | staff_invitations | staff_invitations | 0013 invitations | todo | |
@@ -186,3 +186,5 @@ Other baseline objects
 - Importer for the existing hub's statements now takes its old built-ins as arguments: `--hub <its id> --format moniepoint-pdf --own-account <second account> --own-name "<name as printed>"` (one `--own-name` per printed variant).
 - Old `hubs.contact_email` → `hub_settings.branding.contact_email` (dropout outreach reply-to).
 - Attendance codes and dropout tokens are unique per hub now; old values were globally unique, so they load as-is.
+- Calendar event UIDs are now `<kind>-<id>@<hub slug>`. Give the existing hub the slug `futurelabs` so its subscribers' event UIDs stay identical.
+- Calendar tokens: old tokens were one per user; load each into the hub of that user's membership (old `hub_members.hub_id`).
