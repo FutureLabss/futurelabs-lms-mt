@@ -53,15 +53,15 @@ Migration numbers are the planned files under `supabase/migrations/20261110000NN
 | curriculum_weeks | — | — | dropped | see curriculums |
 | curriculum_lessons | — | — | dropped | see curriculums |
 | old_lessons | — | — | dropped | see curriculums |
-| attendance_sessions | attendance_sessions | 0008 attendance_assessment | todo | |
-| attendance_records | attendance_records | 0008 | todo | `trg_block_paused_self_attendance` |
-| assignments | assignments | 0008 | todo | |
-| assignment_submissions | assignment_submissions | 0008 | todo | |
-| assignment_resources | assignment_resources | 0008 | todo | |
-| presentations | presentations | 0008 | todo | Graduation rules |
-| presentation_grades | presentation_grades | 0008 | todo | |
-| student_risk_flags | student_risk_flags | 0008 | todo | Daily job per hub time zone |
-| dropout_cases | dropout_cases | 0008 | todo | `hub_settings.dropout_days` |
+| attendance_sessions | attendance_sessions | 0008 attendance_assessment | tested | Code unique per hub; `lesson_id` kept as a historical uuid (v1 FK gone); generation now avoids codes used by closed sessions too |
+| attendance_records | attendance_records | 0008 attendance_assessment | tested | Carries its session's classroom (composite FK); `trg_block_paused_self_attendance` comes with module 5 |
+| assignments | assignments | 0008 attendance_assessment | tested | `lesson_id`/`curriculum_lesson_id` kept as historical uuids (v1 FKs gone) |
+| assignment_submissions | assignment_submissions | 0008 attendance_assessment | tested | Carries its assignment's classroom so staff policies stay flat |
+| assignment_resources | assignment_resources | 0008 attendance_assessment | tested | Hub members read (old: any signed-in user) |
+| presentations | presentations | 0008 attendance_assessment | tested |  |
+| presentation_grades | presentation_grades | 0008 attendance_assessment | tested | Carries its presentation's classroom |
+| student_risk_flags | student_risk_flags | 0008 attendance_assessment | tested | `refresh_student_risk_flags(p_hub_id)` for per-hub 08:30 local runs; refresh/notify path tested in module 8 |
+| dropout_cases | dropout_cases | 0008 attendance_assessment | tested | Token unique per hub + plain index; every '21 days' = `hub_settings.dropout_days`; reply-to from hub branding/email_from; detect/choose paths tested in module 8 |
 | payment_followups | payment_followups | 0009 collections | todo | |
 | payment_escalations | payment_escalations | 0009 collections | todo | Ladder from `hub_settings.escalation_steps` |
 | crm_leads | crm_leads | 0010 crm_email | todo | |
@@ -179,3 +179,5 @@ Other baseline objects
 - `installments_amount_not_placeholder`: drop before loading installments, re-add NOT VALID after.
 - `bank_accounts`: create one row per distinct (hub_id, account_number) found in old `bank_transactions` (data, not a feature decision) before loading the ledger.
 - Importer for the existing hub's statements now takes its old built-ins as arguments: `--hub <its id> --format moniepoint-pdf --own-account <second account> --own-name "<name as printed>"` (one `--own-name` per printed variant).
+- Old `hubs.contact_email` → `hub_settings.branding.contact_email` (dropout outreach reply-to).
+- Attendance codes and dropout tokens are unique per hub now; old values were globally unique, so they load as-is.
