@@ -62,8 +62,8 @@ Migration numbers are the planned files under `supabase/migrations/20261110000NN
 | presentation_grades | presentation_grades | 0008 attendance_assessment | tested | Carries its presentation's classroom |
 | student_risk_flags | student_risk_flags | 0008 attendance_assessment | tested | `refresh_student_risk_flags(p_hub_id)` for per-hub 08:30 local runs; refresh/notify path tested in module 8 |
 | dropout_cases | dropout_cases | 0008 attendance_assessment | tested | Token unique per hub + plain index; every '21 days' = `hub_settings.dropout_days`; reply-to from hub branding/email_from; detect/choose paths tested in module 8 |
-| payment_followups | payment_followups | 0009 collections | todo | |
-| payment_escalations | payment_escalations | 0009 collections | todo | Ladder from `hub_settings.escalation_steps` |
+| payment_followups | payment_followups | 0009 collections | tested | Holds (promise/written-off) pause overdue reminders; promise date checked against the hub's local date. Written-off stays collections-only |
+| payment_escalations | payment_escalations | 0009 collections | tested | Child of installments; one message per (hub, installment, step). Ladder per hub (decision 11) |
 | crm_leads | crm_leads | 0010 crm_email | todo | |
 | lead_activities | lead_activities | 0010 | todo | |
 | lead_follow_ups | lead_follow_ups | 0010 | todo | |
@@ -156,12 +156,17 @@ Other baseline objects
 8. Extra tables placed as listed above; finance is migration 0005.
 9. `field_values`: the old anonymous insert/update policies are **dropped** (no caller).
 10. Finance months: **keep UTC** until the data move reconciles, then move to the hub time zone (see Follow-ups).
+11. Escalation ladder: `hub_settings.escalation_steps` (fixed steps) + new `hub_settings.escalation_repeat_days` (every N days after the last step; null = no repeat). Adds one column to the tenancy-core `hub_settings` (migration 0009).
+12. New hubs default to the current ladder `{1,3,7,10,14,21,30,37,44,51,60}` + 14 (so the existing hub keeps it exactly).
+13. Pause thresholds stay fixed for every hub: warning from day 7, pause at 30+ days overdue and 7+ days after a day-7+ warning, guardian WhatsApp from day 30, nothing automated after day 90.
 
 ## Open questions
 
 1. **`lesson_materials`**: drop with the v1 curriculum tables? (see the table row)
 
 ## Follow-ups (scheduled, not blocking)
+
+- **App/types from module 5**: `HubSettings` (src/hubs/HubProvider.tsx) gains `escalation_repeat_days`; `check-due-reminders` must call `overdue_escalations_due(p_hub_id)` per hub (forEachActiveHub) and use the hub's ladder for wording.
 
 - **App changes from module 3**: the public enrolment page must use `get_public_cohorts(slug)` (anonymous visitors cannot read `cohorts`; in production that list was always empty for them); `CurriculumBuilder.tsx` (v1, unused) goes.
 
