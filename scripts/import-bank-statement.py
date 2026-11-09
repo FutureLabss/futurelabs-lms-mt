@@ -1,11 +1,26 @@
 #!/usr/bin/env python3
 """
-Turn a Moniepoint account-statement PDF into bank_transactions rows.
+Turn a bank statement into bank_transactions rows for ONE hub.
 
-    python3 scripts/import-bank-statement.py statement.pdf > import.sql
+    python3 scripts/import-bank-statement.py --hub <hub-uuid> --format moniepoint-pdf \
+        [--own-account <other account no.> ...] [--own-name "<NAME ON THE ACCOUNT>" ...] \
+        statement.pdf > import.sql
 
-Then run import.sql in the Supabase SQL editor. Re-running an overlapping period is
-a no-op: every row is ON CONFLICT (account_number, transaction_ref) DO NOTHING.
+Nothing is assumed about the hub: the hub id, the statement format and the hub's
+own accounts/names are all arguments. The account must already be registered in
+public.bank_accounts for that hub (the generated SQL checks, and the composite FK
+refuses it otherwise). Re-running an overlapping period is a no-op: every row is
+ON CONFLICT (hub_id, account_number, transaction_ref) DO NOTHING.
+
+--own-account  the hub's OTHER account numbers; credits naming them are tagged
+               internal_transfer (for review, not exclusion - see classify()).
+--own-name     the name(s) the bank prints for the hub's accounts, used to spot
+               "<OWN> TO <OWN>" transfers and to read the payer off
+               "<PAYER> TO <OWN>" narrations.
+
+Formats: see PARSERS near the bottom. Only 'moniepoint-pdf' exists today; a new
+bank needs its own parser that returns the same rows and proves its parse against
+the statement's printed totals the same way.
 
 Why the parser works the way it does
 ------------------------------------
@@ -22,10 +37,10 @@ and debits it extracted sum to the totals the statement prints for itself, and t
 opening + credits - debits lands exactly on the printed closing balance. If any of
 those fail the script exits non-zero rather than emitting a plausible-looking file.
 """
-import re, subprocess, sys, tempfile, os
+import argparse, re, subprocess, sys, tempfile, os
 from decimal import Decimal
 
-FUTURELABS_HUB = "00000000-0000-0000-0000-000000000001"
+UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.I)
 NUM = re.compile(r"\d{1,3}(?:,\d{3})*\.\d{2}")
 SKIP = ("Account Statement", "Business Name", "Account Number", "Opening Balance",
         "Total Debits", "Total Credits", "Closing Balance", "Balance     Balance",
@@ -102,10 +117,14 @@ def blocks(text, lay):
     return out
 
 
-def payer(text):
+def payer(text, own_names=()):
+    # "<PAYER> TO <the hub's own account name>"; the old version had the name built in
+    to_own = ([r"\b([A-Z][A-Z',\.\- ]{6,60}?)\s+TO\s+(?i:"
+               + "|".join(re.escape(n) for n in own_names) + ")"]
+              if own_names else [])
     for p in [r"(?:Transfer|TRF|TRANSFER)\s+from\s+([A-Za-z][A-Za-z',\.\- ]{4,60})",
               r"\bFROM\s+([A-Z][A-Za-z',\.\- ]{4,60})",
-              r"\b([A-Z][A-Z',\.\- ]{6,60}?)\s+TO\s+Future Labs",
+              *to_own,
               r"\|([A-Z][A-Z ]{6,60})\s*$",
               r"([A-Z][A-Za-z]+ [A-Z][A-Za-z]+ [A-Z][A-Za-z]+)\s*:\s*\d{10,}"]:
         m = re.search(p, text)
@@ -114,17 +133,17 @@ def payer(text):
     return None
 
 
-def classify(text, own_accounts):
+def classify(text, own_accounts, own_names=()):
     u = text.upper()
+    names = [n.upper() for n in own_names]
     # Credits from the company's own second account are NOT simply internal shuffling.
     # Jan-Sep 2026: that account sent in N1,019,600 while this one only ever sent it
     # N230,900, so at most N230,900 is money coming back - the other N788,700 is real
     # income (other income, and refunds of funds sent over earlier). This tag means
     # "needs review", not "exclude from revenue"; excluding it wholesale understates
     # January by N261,500 and March by N187,200.
-    if any(a in u for a in own_accounts) \
-       or "FUTURE LABS LTD TO FUTURE LABS LTD" in u \
-       or "FUTURE LABS HQ TO FUTURE LABS LTD" in u:
+    if any(a and a in u for a in own_accounts) \
+       or any(f"{a} TO {b}" in u for a in names for b in names):
         return "internal_transfer"
     if "REFUND" in u:
         return "refund"
@@ -157,7 +176,7 @@ def split_simple(b):
     return frag + ":00", head + rest
 
 
-def parse(pdf, own_accounts):
+def parse_moniepoint_pdf(pdf, own_accounts, own_names):
     text = to_text(pdf)
     acct = account_number(text)
     lay = layout(text)
@@ -203,8 +222,8 @@ def parse(pdf, own_accounts):
         m = re.search(r"\S*_(?:CREDIT|DEBIT)_\d+(?:_RVSL)?", flat)
         rows.append({"occurred_at": date, "amount": delta, "balance_after": ba,
                      "transaction_ref": m.group(0) if m else f"NOREF-{date}-{ba}",
-                     "narration": flat, "payer": payer(flat),
-                     "kind": classify(flat, own_accounts)})
+                     "narration": flat, "payer": payer(flat, own_names),
+                     "kind": classify(flat, own_accounts, own_names)})
 
     credits = sum(r["amount"] for r in rows if r["amount"] > 0)
     debits = sum(-r["amount"] for r in rows if r["amount"] < 0)
@@ -226,27 +245,47 @@ def sql_str(v):
     return "NULL" if v is None else "'" + str(v).replace("'", "''") + "'"
 
 
-def main():
-    if len(sys.argv) < 2:
-        raise SystemExit(__doc__)
-    pdf = sys.argv[1]
-    # The company's other Moniepoint account. Credits from it are internal transfers.
-    own = os.environ.get("OWN_ACCOUNTS", "8288325467").split(",")
-    acct, rows, (opening, credits, debits, closing) = parse(pdf, own)
+PARSERS = {
+    "moniepoint-pdf": parse_moniepoint_pdf,
+}
 
-    print(f"-- Imported from {os.path.basename(pdf)}")
+
+def main():
+    ap = argparse.ArgumentParser(description="Import a bank statement into bank_transactions for one hub.",
+                                 epilog=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("statement")
+    ap.add_argument("--hub", required=True, help="hub id (uuid) the account belongs to")
+    ap.add_argument("--format", required=True, choices=sorted(PARSERS))
+    ap.add_argument("--own-account", action="append", default=[],
+                    help="another account number of the same hub (repeatable)")
+    ap.add_argument("--own-name", action="append", default=[],
+                    help="a name the bank prints for the hub's accounts (repeatable)")
+    a = ap.parse_args()
+    if not UUID.match(a.hub):
+        raise SystemExit(f"--hub must be a uuid, got {a.hub!r}")
+
+    acct, rows, (opening, credits, debits, closing) = PARSERS[a.format](
+        a.statement,
+        [x.strip() for x in a.own_account if x.strip()],
+        [x.strip() for x in a.own_name if x.strip()])
+
+    print(f"-- Imported from {os.path.basename(a.statement)} ({a.format}) for hub {a.hub}")
     print(f"-- account {acct}: {len(rows)} rows, credits {credits:,} debits {debits:,}, "
           f"opening {opening:,} -> closing {closing:,} (reconciled)")
     print("BEGIN;")
+    print("DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM public.bank_accounts "
+          f"WHERE hub_id = {sql_str(a.hub)} AND account_number = {sql_str(acct)}) THEN "
+          f"RAISE EXCEPTION 'account {acct} is not registered for hub {a.hub}'; "
+          "END IF; END $$;")
     for r in rows:
         print("INSERT INTO public.bank_transactions "
               "(hub_id, account_number, occurred_at, amount, balance_after, "
               "transaction_ref, narration, payer, kind, statement_source) VALUES ("
-              f"'{FUTURELABS_HUB}', {sql_str(acct)}, {sql_str(r['occurred_at'])}, "
+              f"{sql_str(a.hub)}, {sql_str(acct)}, {sql_str(r['occurred_at'])}, "
               f"{r['amount']}, {r['balance_after']}, {sql_str(r['transaction_ref'])}, "
               f"{sql_str(r['narration'])}, {sql_str(r['payer'])}, {sql_str(r['kind'])}, "
-              f"{sql_str(os.path.basename(pdf))}) "
-              "ON CONFLICT (account_number, transaction_ref) DO NOTHING;")
+              f"{sql_str(os.path.basename(a.statement))}) "
+              "ON CONFLICT (hub_id, account_number, transaction_ref) DO NOTHING;")
     print("COMMIT;")
 
 

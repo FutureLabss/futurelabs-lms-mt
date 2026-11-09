@@ -34,7 +34,8 @@ Migration numbers are the planned files under `supabase/migrations/20261110000NN
 | invoice_change_requests | invoice_change_requests | 0005 finance | tested | Child of invoices; owner approves/rejects |
 | scholarships | scholarships | 0005 finance | tested | Owner or training manager. `funded_by` defaults to the hub's name; floor message uses the hub currency; restored installment dated in the hub's time zone. `list_scholarships` moves to 0007 (joins cohorts) |
 | enrollment_targets | enrollment_targets | 0005 finance | tested |  |
-| bank_transactions | bank_transactions | 0006 bank_reconciliation | todo | Per-hub accounts; importer must not assume Moniepoint/FutureLabs |
+| bank_transactions | bank_transactions | 0006 bank_reconciliation | tested | Key (hub_id, account_number, transaction_ref); composite FK to bank_accounts. Reconciliation functions now owners/admins only (students are hub members now); `confirm_bank_match` also checks the installment's hub |
+| — | bank_accounts (new) | 0006 bank_reconciliation | tested | Accounts a hub reconciles; a statement can only be imported into the hub that registered the account |
 | classrooms | classrooms | 0007 classrooms_content | todo | |
 | classroom_staff | classroom_staff | 0007 | todo | |
 | classroom_students | classroom_students | 0007 | todo | |
@@ -162,6 +163,8 @@ Other baseline objects
 
 ## Follow-ups (scheduled, not blocking)
 
+- **Which hubs see bank reconciliation in the app** is the owner's call (not decided by the schema: a hub without `bank_accounts` rows just has nothing to reconcile). Ask before exposing the page beyond the hubs that have data (step 14).
+
 - **After step 18 reconciles:** switch finance month bucketing (`get_finance_summary`, `get_enrollment_performance`, and `useMonthDetail` with them) from UTC to the hub's `time_zone`, in its own migration.
 
 ## Data-move notes (steps 16–18)
@@ -172,3 +175,5 @@ Other baseline objects
 - Shared `custom_fields` (hub_id NULL): copy into every hub, repoint each hub's `field_values`.
 - `profiles.organization_id` → `organization_members`.
 - `installments_amount_not_placeholder`: drop before loading installments, re-add NOT VALID after.
+- `bank_accounts`: create one row per distinct (hub_id, account_number) found in old `bank_transactions` (data, not a feature decision) before loading the ledger.
+- Importer for the existing hub's statements now takes its old built-ins as arguments: `--hub <its id> --format moniepoint-pdf --own-account <second account> --own-name "<name as printed>"` (one `--own-name` per printed variant).
