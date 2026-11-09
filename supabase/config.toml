@@ -1,4 +1,4 @@
-project_id = "ozjxktxbzhkujavmzjrf"
+project_id = "futurelabs-lms-mt"
 
 [functions.send-notification]
 verify_jwt = false  # called server-to-server from other edge functions without user JWTs
