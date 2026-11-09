@@ -64,30 +64,30 @@ Migration numbers are the planned files under `supabase/migrations/20261110000NN
 | dropout_cases | dropout_cases | 0008 attendance_assessment | tested | Token unique per hub + plain index; every '21 days' = `hub_settings.dropout_days`; reply-to from hub branding/email_from; detect/choose paths tested in module 8 |
 | payment_followups | payment_followups | 0009 collections | tested | Holds (promise/written-off) pause overdue reminders; promise date checked against the hub's local date. Written-off stays collections-only |
 | payment_escalations | payment_escalations | 0009 collections | tested | Child of installments; one message per (hub, installment, step). Ladder per hub (decision 11) |
-| crm_leads | crm_leads | 0010 crm_email | todo | |
-| lead_activities | lead_activities | 0010 | todo | |
-| lead_follow_ups | lead_follow_ups | 0010 | todo | |
-| lead_score_events | lead_score_events | 0010 | todo | |
-| lead_scoring_rules | lead_scoring_rules | 0010 | todo | |
-| lead_scoring_settings | lead_scoring_settings | 0010 | todo | |
-| lead_sources | lead_sources | 0010 | todo | |
-| lead_tag_assignments | lead_tag_assignments | 0010 | todo | |
-| lead_tags | lead_tags | 0010 | todo | |
-| marketing_campaigns | marketing_campaigns | 0010 | todo | |
-| marketing_campaign_steps | marketing_campaign_steps | 0010 | todo | |
-| marketing_campaign_enrollments | marketing_campaign_enrollments | 0010 | todo | |
-| marketing_consent_history | marketing_consent_history | 0010 | todo | |
-| marketing_email_deliveries | marketing_email_deliveries | 0010 | todo | |
-| marketing_email_templates | marketing_email_templates | 0010 | todo | |
-| email_contacts | email_contacts | 0010 | todo | |
-| email_digests | email_digests | 0010 | todo | |
-| email_digest_settings | email_digest_settings | 0010 | todo | |
-| email_digest_deliveries | email_digest_deliveries | 0010 | todo | |
-| email_suppressions | email_suppressions | 0010 | todo | unique (hub_id, email) |
-| onboarding_settings | onboarding_settings | 0010 | todo | |
-| onboarding_steps | onboarding_steps | 0010 | todo | |
-| onboarding_journeys | onboarding_journeys | 0010 | todo | |
-| onboarding_deliveries | onboarding_deliveries | 0010 | todo | |
+| crm_leads | crm_leads | 0010 crm_email | tested | `normalized_email` generated; CRM team = owner/admin/marketing; enrolling converts the same hub's lead only |
+| lead_activities | lead_activities | 0010 crm_email | tested |  |
+| lead_follow_ups | lead_follow_ups | 0010 crm_email | tested |  |
+| lead_score_events | lead_score_events | 0010 crm_email | tested | `record_lead_score_event` now checks CRM access before writing |
+| lead_scoring_rules | lead_scoring_rules | 0010 crm_email | tested |  |
+| lead_scoring_settings | lead_scoring_settings | 0010 crm_email | tested |  |
+| lead_sources | lead_sources | 0010 crm_email | tested |  |
+| lead_tag_assignments | lead_tag_assignments | 0010 crm_email | tested |  |
+| lead_tags | lead_tags | 0010 crm_email | tested |  |
+| marketing_campaigns | marketing_campaigns | 0010 crm_email | tested |  |
+| marketing_campaign_steps | marketing_campaign_steps | 0010 crm_email | tested |  |
+| marketing_campaign_enrollments | marketing_campaign_enrollments | 0010 crm_email | tested |  |
+| marketing_consent_history | marketing_consent_history | 0010 crm_email | tested |  |
+| marketing_email_deliveries | marketing_email_deliveries | 0010 crm_email | tested | provider_message_id unique per hub + plain index (webhook lookup) |
+| marketing_email_templates | marketing_email_templates | 0010 crm_email | tested |  |
+| email_contacts | email_contacts | 0010 crm_email | tested |  |
+| email_digests | email_digests | 0010 crm_email | tested |  |
+| email_digest_settings | email_digest_settings | 0010 crm_email | tested | Gains an id (was keyed by hub_id alone); keeps unique (hub_id) |
+| email_digest_deliveries | email_digest_deliveries | 0010 crm_email | tested | provider_message_id unique per hub + plain index (webhook lookup) |
+| email_suppressions | email_suppressions | 0010 crm_email | tested | One list per hub, unique (hub_id, normalized_email); suppress/unsubscribe now service-role only (were callable by anyone) |
+| onboarding_settings | onboarding_settings | 0010 crm_email | tested | Gains an id (was keyed by hub_id alone); keeps unique (hub_id) |
+| onboarding_steps | onboarding_steps | 0010 crm_email | tested |  |
+| onboarding_journeys | onboarding_journeys | 0010 crm_email | tested |  |
+| onboarding_deliveries | onboarding_deliveries | 0010 crm_email | tested | Steps due at 09:00 hub time (was Africa/Lagos); provider_message_id unique per hub + plain index |
 | certificates | certificates | 0011 certificates | todo | |
 | certificate_requests | certificate_requests | 0011 | todo | |
 | notifications | notifications | 0012 activity_audit | todo | |
