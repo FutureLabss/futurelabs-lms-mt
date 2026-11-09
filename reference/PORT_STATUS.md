@@ -49,7 +49,7 @@ Migration numbers are the planned files under `supabase/migrations/20261110000NN
 | lessons | lessons | 0007 | todo | |
 | lesson_materials | lesson_materials | 0007 | todo | |
 | schedules | schedules | 0007 | todo | `can_set_schedule` |
-| curriculums | — | — | dropped | Legacy v1 hierarchy, replaced by curricula → … → lessons (owner's decision, 2026-11-09). `clone_curriculum_to_cohort` and the old_lessons branch of `generate_attendance_session` are resolved in modules 3–4 |
+| curriculums | — | — | dropped | Legacy v1 hierarchy, replaced by curricula → … → lessons (owner's decision, 2026-11-09). `clone_curriculum_to_cohort` is dropped with them (works only on these tables; its one caller, `CurriculumBuilder.tsx`, is not used anywhere and goes in the app step). `generate_attendance_session` is ported without its one `old_lessons` update |
 | curriculum_weeks | — | — | dropped | see curriculums |
 | curriculum_lessons | — | — | dropped | see curriculums |
 | old_lessons | — | — | dropped | see curriculums |
