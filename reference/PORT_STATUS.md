@@ -88,8 +88,8 @@ Migration numbers are the planned files under `supabase/migrations/20261110000NN
 | onboarding_steps | onboarding_steps | 0010 crm_email | tested |  |
 | onboarding_journeys | onboarding_journeys | 0010 crm_email | tested |  |
 | onboarding_deliveries | onboarding_deliveries | 0010 crm_email | tested | Steps due at 09:00 hub time (was Africa/Lagos); provider_message_id unique per hub + plain index |
-| certificates | certificates | 0011 certificates | todo | |
-| certificate_requests | certificate_requests | 0011 | todo | |
+| certificates | certificates | 0011 certificates | tested | Owner = old CEO (approve, fee override with reason); code unique per hub + plain index, generator keeps codes globally unique for old printed links; verify returns the hub's branding + certificate_template |
+| certificate_requests | certificate_requests | 0011 certificates | tested | Approvers = owner or training manager; requesters = tutors, managers, hub admins; one pending request per enrollment per hub |
 | notifications | notifications | 0012 activity_audit | todo | |
 | activity_events | activity_events | 0012 | todo | |
 | activity_report_viewers | activity_report_viewers | 0012 | todo | |
