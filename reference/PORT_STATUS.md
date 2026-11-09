@@ -36,19 +36,19 @@ Migration numbers are the planned files under `supabase/migrations/20261110000NN
 | enrollment_targets | enrollment_targets | 0005 finance | tested |  |
 | bank_transactions | bank_transactions | 0006 bank_reconciliation | tested | Key (hub_id, account_number, transaction_ref); composite FK to bank_accounts. Reconciliation functions now owners/admins only (students are hub members now); `confirm_bank_match` also checks the installment's hub |
 | — | bank_accounts (new) | 0006 bank_reconciliation | tested | Accounts a hub reconciles; a statement can only be imported into the hub that registered the account |
-| classrooms | classrooms | 0007 classrooms_content | todo | |
-| classroom_staff | classroom_staff | 0007 | todo | |
-| classroom_students | classroom_students | 0007 | todo | |
-| classroom_permissions | classroom_permissions | 0007 | todo | |
-| cohorts | cohorts | 0007 | todo | Adds FK `enrollments.cohort_id` |
-| cohort_students | cohort_students | 0007 | todo | `trg_sync_cohort_student_to_classroom` |
-| curricula | curricula | 0007 | todo | hub_id on every level |
-| tracks | tracks | 0007 | todo | |
-| modules | modules | 0007 | todo | |
-| units | units | 0007 | todo | |
-| lessons | lessons | 0007 | todo | |
-| lesson_materials | lesson_materials | 0007 | todo | |
-| schedules | schedules | 0007 | todo | `can_set_schedule` |
+| classrooms | classrooms | 0007 classrooms_content | tested | One classroom per programme, per hub. Programme -> classroom auto-enrolment triggers kept |
+| classroom_staff | classroom_staff | 0007 classrooms_content | tested | Child of classrooms; composite FK to staff |
+| classroom_students | classroom_students | 0007 classrooms_content | tested | Child of classrooms |
+| classroom_permissions | classroom_permissions | 0007 classrooms_content | tested | Child of classroom_staff |
+| cohorts | cohorts | 0007 classrooms_content | tested | Root; composite FKs to programme, classroom, primary tutor. Adds FK `enrollments.cohort_id`. Staff holding can_edit_cohorts in any classroom of the hub write cohorts (as before) |
+| cohort_students | cohort_students | 0007 classrooms_content | tested | `trg_sync_cohort_student_to_classroom` kept and tested; `final_graduation_status` generated |
+| curricula | curricula | 0007 classrooms_content | tested | hub_id + classroom_id on every level; composite FK (hub_id, classroom_id, parent) keeps classroom_id true; one flat policy shape for all five levels |
+| tracks | tracks | 0007 classrooms_content | tested | see curricula |
+| modules | modules | 0007 classrooms_content | tested | see curricula |
+| units | units | 0007 classrooms_content | tested | see curricula |
+| lessons | lessons | 0007 classrooms_content | tested | see curricula |
+| lesson_materials | — | — | todo → dropped? | **Proposed drop, needs OK:** its only FKs point at the dropped v1 tables (`old_lessons`, `curriculum_lessons`); new lessons carry `resources`/`video_url`/`external_link`. Not in 0007 |
+| schedules | schedules | 0007 classrooms_content | tested | Write policy = the `can_set_schedule` rule as flat helper sets; hub admins read only (CLAUDE.md) |
 | curriculums | — | — | dropped | Legacy v1 hierarchy, replaced by curricula → … → lessons (owner's decision, 2026-11-09). `clone_curriculum_to_cohort` is dropped with them (works only on these tables; its one caller, `CurriculumBuilder.tsx`, is not used anywhere and goes in the app step). `generate_attendance_session` is ported without its one `old_lessons` update |
 | curriculum_weeks | — | — | dropped | see curriculums |
 | curriculum_lessons | — | — | dropped | see curriculums |
@@ -159,9 +159,11 @@ Other baseline objects
 
 ## Open questions
 
-(none)
+1. **`lesson_materials`**: drop with the v1 curriculum tables? (see the table row)
 
 ## Follow-ups (scheduled, not blocking)
+
+- **App changes from module 3**: the public enrolment page must use `get_public_cohorts(slug)` (anonymous visitors cannot read `cohorts`; in production that list was always empty for them); `CurriculumBuilder.tsx` (v1, unused) goes.
 
 - **Which hubs see bank reconciliation in the app** is the owner's call (not decided by the schema: a hub without `bank_accounts` rows just has nothing to reconcile). Ask before exposing the page beyond the hubs that have data (step 14).
 

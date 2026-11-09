@@ -848,6 +848,13 @@ begin
   if p_total_amount is null or p_total_amount <= 0 then
     raise exception 'Invalid amount' using errcode = '22023';
   end if;
+  -- cohorts arrive with the classrooms module; a chosen cohort must be one of
+  -- this programme's cohorts in this hub
+  if p_cohort_id is not null and not exists (
+       select 1 from cohorts c
+       where c.hub_id = v_hub and c.id = p_cohort_id and c.program_id = p_program_id) then
+    raise exception 'Unknown cohort' using errcode = 'P0002';
+  end if;
 
   if exists (select 1 from enrollments e
              where e.hub_id = v_hub and e.program_id = p_program_id
