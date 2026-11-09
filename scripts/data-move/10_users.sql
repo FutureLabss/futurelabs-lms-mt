@@ -1,0 +1,39 @@
+-- =============================================================================
+-- 10_users.sql — users first, same ids. Keeps ids, emails and password hashes:
+-- nobody resets a password and every user_id FK still matches.
+-- Both projects must be on the same GoTrue version (check auth.schema_migrations)
+-- so the column lists line up; the INSERT names columns from the NEW table.
+-- =============================================================================
+begin;
+
+do $$
+declare cols text;
+begin
+  -- columns present in both old and new auth.users (generated columns excluded)
+  select string_agg(quote_ident(a.attname), ', ' order by a.attnum) into cols
+  from pg_attribute a
+  where a.attrelid = 'auth.users'::regclass and a.attnum > 0 and not a.attisdropped
+    and a.attgenerated = ''
+    and exists (select 1 from pg_attribute o
+                where o.attrelid = 'old_auth.users'::regclass and o.attname = a.attname);
+  execute format('insert into auth.users (%1$s) select %1$s from old_auth.users
+                  on conflict (id) do nothing', cols);
+
+  select string_agg(quote_ident(a.attname), ', ' order by a.attnum) into cols
+  from pg_attribute a
+  where a.attrelid = 'auth.identities'::regclass and a.attnum > 0 and not a.attisdropped
+    and a.attgenerated = ''
+    and exists (select 1 from pg_attribute o
+                where o.attrelid = 'old_auth.identities'::regclass and o.attname = a.attname);
+  execute format('insert into auth.identities (%1$s) select %1$s from old_auth.identities
+                  on conflict do nothing', cols);
+end $$;
+
+insert into public.profiles (user_id, full_name, email, phone)
+select p.id, p.full_name, p.email, p.phone        -- ASSUMED old column names: check baseline_raw.sql
+from old_public.profiles p
+on conflict (user_id) do nothing;
+
+select (select count(*) from old_auth.users) as old_users,
+       (select count(*) from auth.users)     as new_users;
+commit;
