@@ -23,17 +23,17 @@ Migration numbers are the planned files under `supabase/migrations/20261110000NN
 | payments | payments | 0002 | tested | `unique (hub_id, payment_reference)` |
 | pending_payments | pending_payments | 0002 | tested | Gained composite FKs (old table had none) |
 | custom_fields | custom_fields | 0004 enrollment_fields | tested | Key unique per hub. Old shared fields (hub_id NULL) are copied into each hub by the data move. Anonymous reads via `get_public_custom_fields(slug)` |
-| field_values | field_values | 0004 enrollment_fields | tested | Upserts conflict on (hub_id, enrollment_id, field_id): app upserts must change. Old anonymous insert/update policies not ported (no caller; confirm) |
-| staff | staff | 0005 finance | todo | Needed by payroll and `get_finance_summary`; also used by classrooms |
-| expenses | expenses | 0005 finance | todo | |
-| payroll_runs | payroll_runs | 0005 finance | todo | |
-| other_income | other_income | 0005 finance | todo | |
-| recurring_expenses | recurring_expenses | 0005 finance | todo | |
-| recurring_income | recurring_income | 0005 finance | todo | |
-| staff_invoices | staff_invoices | 0005 finance | todo | `approve_staff_invoice` posts an expense |
-| invoice_change_requests | invoice_change_requests | 0005 finance | todo | Approval path for invoice edits |
-| scholarships | scholarships | 0005 finance | todo | Touches installments |
-| enrollment_targets | enrollment_targets | 0005 finance | todo | `get_enrollment_performance` |
+| field_values | field_values | 0004 enrollment_fields | tested | Upserts conflict on (hub_id, enrollment_id, field_id): app upserts must change. Old anonymous insert/update policies dropped (owner's decision; no caller) |
+| staff | staff | 0005 finance | tested | Hub staff/managers read the list (old: any active classroom staff); own record by signed-in email |
+| expenses | expenses | 0005 finance | tested |  |
+| payroll_runs | payroll_runs | 0005 finance | tested | Child of staff; unique (hub_id, staff_id, pay_month) |
+| other_income | other_income | 0005 finance | tested |  |
+| recurring_expenses | recurring_expenses | 0005 finance | tested | `post_recurring_expense` now looks the template up in the current hub only (old lookup by id could post another hub's template) |
+| recurring_income | recurring_income | 0005 finance | tested | Same hub fix in `post_recurring_income` |
+| staff_invoices | staff_invoices | 0005 finance | tested | Owner approves (old superadmin). Gained composite FKs to staff and expenses (old: none) |
+| invoice_change_requests | invoice_change_requests | 0005 finance | tested | Child of invoices; owner approves/rejects |
+| scholarships | scholarships | 0005 finance | tested | Owner or training manager. `funded_by` defaults to the hub's name; floor message uses the hub currency; restored installment dated in the hub's time zone. `list_scholarships` moves to 0007 (joins cohorts) |
+| enrollment_targets | enrollment_targets | 0005 finance | tested |  |
 | bank_transactions | bank_transactions | 0006 bank_reconciliation | todo | Per-hub accounts; importer must not assume Moniepoint/FutureLabs |
 | classrooms | classrooms | 0007 classrooms_content | todo | |
 | classroom_staff | classroom_staff | 0007 | todo | |
@@ -153,10 +153,16 @@ Other baseline objects
 6. Anonymous storage uploads: insert-only under an existing hub's id prefix.
 7. `baseline_raw.sql` / `schema_export.csv`: kept out of the repo (`.gitignore`).
 8. Extra tables placed as listed above; finance is migration 0005.
+9. `field_values`: the old anonymous insert/update policies are **dropped** (no caller).
+10. Finance months: **keep UTC** until the data move reconciles, then move to the hub time zone (see Follow-ups).
 
 ## Open questions
 
-1. `field_values`: confirm the old "anyone may insert/update values on an unlinked pending enrollment" policies can go (no caller in the app; anonymous users have no hub).
+(none)
+
+## Follow-ups (scheduled, not blocking)
+
+- **After step 18 reconciles:** switch finance month bucketing (`get_finance_summary`, `get_enrollment_performance`, and `useMonthDetail` with them) from UTC to the hub's `time_zone`, in its own migration.
 
 ## Data-move notes (steps 16–18)
 
