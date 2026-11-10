@@ -1,9 +1,10 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { serviceClient } from "../_shared/hub.ts";
 import { verifyUnsubscribeToken } from "../_shared/digestEmail.ts";
 
 // The unsubscribe link in every weekly digest. GET (a person clicking) and
 // POST (mail clients' one-click List-Unsubscribe-Post) both unsubscribe; the
-// signed token carries the hub and email, so no login is needed.
+// signed token carries the hub and email, so no login is needed and the hub
+// never comes from a header.
 
 const page = (title: string, message: string, status = 200) =>
   new Response(
@@ -24,7 +25,7 @@ Deno.serve(async (req) => {
   const target = secret ? await verifyUnsubscribeToken(secret, url.searchParams.get("token") || "") : null;
   if (!target) return page("Link not recognised", "This unsubscribe link is invalid or incomplete.", 400);
 
-  const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  const db = serviceClient();
   const { error } = await db.rpc("unsubscribe_email", {
     p_hub_id: target.hubId,
     p_email: target.email,

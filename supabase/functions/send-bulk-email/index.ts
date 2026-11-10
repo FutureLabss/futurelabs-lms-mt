@@ -1,10 +1,9 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { errorResponse, HttpError, requireHub, serviceClient } from "../_shared/hub.ts";
+import { loadHub, money, type HubInfo } from "../_shared/hubInfo.ts";
+import { sendEmail } from "../_shared/email.ts";
+import { corsHeaders, preflight } from "../_shared/cors.ts";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
-};
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 interface ImportedContact {
   email: string;
@@ -33,29 +32,6 @@ interface Recipient {
   enrollment_id?: string | null;
 }
 
-async function sendEmail(to: string, subject: string, html: string) {
-  const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
-  if (!RESEND_API_KEY) throw new Error("RESEND_API_KEY not configured");
-  const res = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${RESEND_API_KEY}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      from: "FutureLabs <notifications@futurelabs.ng>",
-      to: [to],
-      subject,
-      html,
-    }),
-  });
-  if (!res.ok) {
-    const err = await res.text();
-    throw new Error(`Resend [${res.status}]: ${err}`);
-  }
-  return res.json();
-}
-
 function escapeHtml(str: string) {
   return str
     .replace(/&/g, "&amp;")
@@ -63,79 +39,44 @@ function escapeHtml(str: string) {
     .replace(/>/g, "&gt;");
 }
 
-function buildHtml(subject: string, message: string) {
+function buildHtml(hub: HubInfo, subject: string, message: string) {
   const safe = escapeHtml(message).replace(/\\n/g, "<br/>");
   return `<!DOCTYPE html><html><body style="font-family:Inter,Arial,sans-serif;background:#f7f7fb;padding:24px;color:#0f172a;">
     <div style="max-width:560px;margin:0 auto;background:#fff;border-radius:14px;padding:28px;box-shadow:0 4px 16px rgba(15,23,42,0.06);">
       <h1 style="font-size:18px;margin:0 0 16px;color:#1e1b4b;">${escapeHtml(subject)}</h1>
       <div style="font-size:15px;line-height:1.6;">${safe}</div>
       <hr style="border:none;border-top:1px solid #e5e7eb;margin:24px 0;"/>
-      <p style="font-size:12px;color:#64748b;margin:0;">FutureLabs Invoicing & Enrollment</p>
+      <p style="font-size:12px;color:#64748b;margin:0;">${escapeHtml(hub.name)}</p>
     </div></body></html>`;
 }
 
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method === "OPTIONS") return preflight(req);
+  const cors = corsHeaders(req);
 
   try {
     const auth = req.headers.get("Authorization") ?? "";
-    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
-    const admin = createClient(supabaseUrl, serviceKey);
-
-    // Allow CLI/service-role invocation (supabase functions invoke --no-verify-jwt)
+    // CLI/service-role invocation (supabase functions invoke) names the hub in x-hub-id;
+    // everyone else must be an owner/admin of the hub in x-hub-id.
     const isServiceRoleCall = auth === `Bearer ${serviceKey}`;
-
     let actingUserId: string | null = null;
-
-    if (!isServiceRoleCall) {
-      const userClient = createClient(supabaseUrl, anonKey, {
-        global: { headers: { Authorization: auth } },
-      });
-      const { data: userRes } = await userClient.auth.getUser();
-      if (!userRes?.user) {
-        return new Response(JSON.stringify({ error: "Not authenticated" }), {
-          status: 401,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
-      actingUserId = userRes.user.id;
-
-      const { data: roleRow } = await admin
-        .from("user_roles")
-        .select("role")
-        .eq("user_id", actingUserId)
-        .eq("role", "admin")
-        .maybeSingle();
-      if (!roleRow) {
-        return new Response(JSON.stringify({ error: "Admin only" }), {
-          status: 403,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
+    let hubId: string;
+    const admin = serviceClient();
+    if (isServiceRoleCall) {
+      hubId = req.headers.get("x-hub-id") ?? "";
+      if (!UUID_RE.test(hubId)) throw new HttpError(400, "x-hub-id required");
+    } else {
+      const ctx = await requireHub(req, { roles: ["owner", "admin"] });
+      actingUserId = ctx.userId;
+      hubId = ctx.hubId;
     }
-
-    // Scope audience-wide sends to the acting admin's hub — the service role
-    // bypasses RLS, so without this a bare audience_type fetched every
-    // student/staff member on the platform
-    let hubId: string | null = null;
-    if (actingUserId) {
-      const { data: member } = await admin
-        .from("hub_members")
-        .select("hub_id")
-        .eq("user_id", actingUserId)
-        .maybeSingle();
-      hubId = member?.hub_id ?? null;
-    }
+    const hub = await loadHub(admin, hubId);
 
     const body = (await req.json()) as Payload;
     if (!body.subject || !body.message) {
-      return new Response(JSON.stringify({ error: "subject and message required" }), {
-        status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      throw new HttpError(400, "subject and message required");
     }
 
     const audienceType = body.audience_type ?? "students";
@@ -147,14 +88,11 @@ Deno.serve(async (req) => {
       let q = admin
         .from("enrollments")
         .select("id, full_name, email, total_amount, amount_paid, outstanding_balance")
+        .eq("hub_id", hubId)
         .limit(2000);
       if (f.program_id) q = q.eq("program_id", f.program_id);
       if (f.cohort_id) q = q.eq("cohort_id", f.cohort_id);
       if (f.enrollment_status) q = q.eq("enrollment_status", f.enrollment_status);
-      if (!f.program_id && !f.cohort_id && hubId) {
-        const { data: hubPrograms } = await admin.from("programs").select("id").eq("hub_id", hubId);
-        q = q.in("program_id", (hubPrograms || []).map((p: any) => p.id));
-      }
 
       const { data: enrollments, error: enrollErr } = await q;
       if (enrollErr) throw enrollErr;
@@ -185,8 +123,8 @@ Deno.serve(async (req) => {
           .from("staff")
           .select("id, full_name, email")
           .in("id", f.staff_ids)
-          .eq("active", true);
-        if (hubId) pickedQ = pickedQ.eq("hub_id", hubId);
+          .eq("active", true)
+          .eq("hub_id", hubId);
         const { data, error: staffErr } = await pickedQ;
         if (staffErr) throw staffErr;
         staffRows = data || [];
@@ -195,6 +133,7 @@ Deno.serve(async (req) => {
         const { data, error: staffErr } = await admin
           .from("classroom_staff")
           .select("staff:staff_id(id, full_name, email, active)")
+          .eq("hub_id", hubId)
           .eq("staff_type", f.staff_type)
           .eq("status", "active");
         if (staffErr) throw staffErr;
@@ -206,12 +145,11 @@ Deno.serve(async (req) => {
         }
         staffRows = Array.from(seen.values());
       } else {
-        let staffQ = admin
+        const { data, error: staffErr } = await admin
           .from("staff")
           .select("id, full_name, email")
-          .eq("active", true);
-        if (hubId) staffQ = staffQ.eq("hub_id", hubId);
-        const { data, error: staffErr } = await staffQ;
+          .eq("active", true)
+          .eq("hub_id", hubId);
         if (staffErr) throw staffErr;
         staffRows = data || [];
       }
@@ -249,10 +187,10 @@ Deno.serve(async (req) => {
         const personalized = body.message
           .replace(/\{\{\s*name\s*\}\}/gi, r.name || "")
           .replace(/\{\{\s*outstanding\s*\}\}/gi, r.outstanding != null
-            ? `₦${Number(r.outstanding).toLocaleString("en-NG")}`
+            ? money(r.outstanding, hub)
             : "");
         try {
-          await sendEmail(r.email, body.subject, buildHtml(body.subject, personalized));
+          await sendEmail(hub, { to: r.email, subject: body.subject, html: buildHtml(hub, body.subject, personalized) });
           return { ok: true as const, r, personalized };
         } catch (e) {
           return { ok: false as const, r, err: (e as Error).message };
@@ -262,6 +200,7 @@ Deno.serve(async (req) => {
         if (res.ok) {
           sent++;
           notifRows.push({
+            hub_id: hubId,
             user_id: null,
             enrollment_id: res.r.enrollment_id ?? null,
             type: "bulk_announcement",
@@ -294,16 +233,14 @@ Deno.serve(async (req) => {
         audience_type: audienceType,
         imported: (body.imported_contacts || []).length,
         filters: f,
+        hub_id: hubId,
       },
     });
 
     return new Response(JSON.stringify({ sent, failed, total: deduped.length, errors: errors.slice(0, 10) }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: { ...cors, "Content-Type": "application/json" },
     });
   } catch (e) {
-    return new Response(JSON.stringify({ error: (e as Error).message }), {
-      status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    return errorResponse(e, cors);
   }
 });

@@ -1,60 +1,51 @@
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.0';
-
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-};
+// Start a Paystack payment for one of the caller's own invoices in the current hub
+// (x-hub-id). The hub's own Paystack secret comes from Vault; the reference
+// carries the hub id so paystack-verify can find that secret again.
+import { requireHub, errorResponse, HttpError } from '../_shared/hub.ts';
+import { corsHeaders, preflight } from '../_shared/cors.ts';
 
 Deno.serve(async (req) => {
-  if (req.method === 'OPTIONS') return new Response(null, { headers: corsHeaders });
+  if (req.method === 'OPTIONS') return preflight(req);
+  const cors = corsHeaders(req);
+  const json = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
   try {
-    const PAYSTACK_SECRET_KEY = Deno.env.get('PAYSTACK_SECRET_KEY');
-    if (!PAYSTACK_SECRET_KEY) throw new Error('PAYSTACK_SECRET_KEY not configured');
-
-    const authHeader = req.headers.get('Authorization');
-    if (!authHeader) return new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
-
-    const supabase = createClient(
-      Deno.env.get('SUPABASE_URL')!,
-      Deno.env.get('SUPABASE_ANON_KEY')!,
-      { global: { headers: { Authorization: authHeader } } },
-    );
-    const { data: userData } = await supabase.auth.getUser();
-    if (!userData?.user) return new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    const ctx = await requireHub(req);
+    const secretKey = await ctx.secret('paystack_secret_key');
+    if (!secretKey) throw new HttpError(503, 'Online payment is not set up for this hub');
 
     const { invoice_id, installment_id, amount, callback_url } = await req.json();
-    if (!invoice_id || !amount || amount <= 0) {
-      return new Response(JSON.stringify({ error: 'invoice_id and amount required' }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
-    }
+    if (!invoice_id || !amount || amount <= 0) throw new HttpError(400, 'invoice_id and amount required');
 
-    // Verify invoice belongs to this user
-    const { data: invoice } = await supabase
+    // Verify invoice belongs to this user (RLS-scoped client, this hub only)
+    const { data: invoice } = await ctx.asUser
       .from('invoices')
       .select('id, invoice_number, enrollment_id, enrollments!inner(user_id, email, full_name)')
+      .eq('hub_id', ctx.hubId)
       .eq('id', invoice_id)
       .single();
-    if (!invoice) return new Response(JSON.stringify({ error: 'Invoice not found' }), { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    if (!invoice) throw new HttpError(404, 'Invoice not found');
+    // deno-lint-ignore no-explicit-any
     const enr: any = invoice.enrollments;
-    if (enr.user_id !== userData.user.id) {
-      return new Response(JSON.stringify({ error: 'Forbidden' }), { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
-    }
+    if (enr.user_id !== ctx.userId) throw new HttpError(403, 'Forbidden');
 
-    const reference = `PSK-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+    const { data: settings } = await ctx.admin.from('hub_settings').select('currency').eq('hub_id', ctx.hubId).single();
+    const reference = `PSK-${ctx.hubId}-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
 
     const psRes = await fetch('https://api.paystack.co/transaction/initialize', {
       method: 'POST',
-      headers: {
-        Authorization: `Bearer ${PAYSTACK_SECRET_KEY}`,
-        'Content-Type': 'application/json',
-      },
+      headers: { Authorization: `Bearer ${secretKey}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         email: enr.email,
-        amount: Math.round(Number(amount) * 100), // kobo
+        amount: Math.round(Number(amount) * 100), // minor units
         reference,
-        currency: 'NGN',
+        // The hub's currency, as the old code always charged NGN (even on a USD invoice).
+        // TODO(user): should a USD invoice be charged in USD? Left unchanged.
+        currency: settings?.currency,
         callback_url,
         metadata: {
+          hub_id: ctx.hubId,
           invoice_id,
           installment_id: installment_id || null,
           enrollment_id: invoice.enrollment_id,
@@ -66,16 +57,15 @@ Deno.serve(async (req) => {
     const psJson = await psRes.json();
     if (!psRes.ok || !psJson.status) {
       console.error('Paystack init failed', psJson);
-      return new Response(JSON.stringify({ error: psJson.message || 'Paystack init failed' }), { status: 502, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      return json({ error: psJson.message || 'Paystack init failed' }, 502);
     }
 
-    return new Response(JSON.stringify({
+    return json({
       authorization_url: psJson.data.authorization_url,
       access_code: psJson.data.access_code,
       reference: psJson.data.reference,
-    }), { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
-  } catch (err: any) {
-    console.error(err);
-    return new Response(JSON.stringify({ error: err.message }), { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    });
+  } catch (e) {
+    return errorResponse(e, cors);
   }
 });

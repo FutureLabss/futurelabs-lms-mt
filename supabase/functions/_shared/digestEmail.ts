@@ -2,7 +2,7 @@ export interface DigestEmail {
   subject: string;
   body: string;
   name: string | null;
-  hubName: string | null;
+  hubName: string;
   unsubscribeUrl: string;
   // Extra {{tags}} (e.g. program, cohort); an empty value renders as nothing.
   vars?: Record<string, string>;
@@ -53,7 +53,7 @@ export function bodyToHtml(body: string): string {
 export function renderDigestEmail(e: DigestEmail): { subject: string; html: string; text: string } {
   const subject = personalize(e.subject, e.name, e.vars);
   const body = personalize(e.body, e.name, e.vars);
-  const hub = escapeHtml(e.hubName || 'FutureLabs');
+  const hub = escapeHtml(e.hubName);
   const footer = e.footer
     ? escapeHtml(e.footer)
     : `You're receiving the ${hub} weekly digest because you've studied with, worked with or enquired at ${hub}.`;

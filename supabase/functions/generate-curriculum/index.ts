@@ -1,7 +1,7 @@
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-};
+// Turns an uploaded syllabus into a curriculum draft. Callers must be teaching or
+// admin members of the hub in x-hub-id; the AI key is the platform's (env).
+import { requireHub, errorResponse, HttpError } from '../_shared/hub.ts';
+import { corsHeaders as corsFor, preflight } from '../_shared/cors.ts';
 
 const SYSTEM_PROMPT = `You are an expert curriculum designer for a tech and coding academy.
 
@@ -37,11 +37,12 @@ Return ONLY a valid JSON object (no markdown, no explanation, no code fences) wi
 Hierarchy: Track > Module > Unit > Lesson. Extract ALL relevant content. Map existing structure (chapters, weeks, topics) logically.`;
 
 Deno.serve(async (req) => {
-  if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders });
-  }
+  if (req.method === 'OPTIONS') return preflight(req);
+  const corsHeaders = corsFor(req);
 
   try {
+    await requireHub(req, { roles: ['owner', 'admin', 'manager', 'staff'] });
+
     const apiKey = Deno.env.get('GOOGLE_AI_KEY');
     if (!apiKey) throw new Error('GOOGLE_AI_KEY not configured');
 
@@ -138,6 +139,7 @@ Deno.serve(async (req) => {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
   } catch (err: unknown) {
+    if (err instanceof HttpError) return errorResponse(err, corsHeaders);
     const message = err instanceof Error ? err.message : String(err);
     console.error('generate-curriculum error:', message);
     return new Response(JSON.stringify({ error: message }), {

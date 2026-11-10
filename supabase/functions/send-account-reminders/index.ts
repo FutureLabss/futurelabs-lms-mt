@@ -1,28 +1,18 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { errorResponse, HttpError, requireHub } from "../_shared/hub.ts";
+import { loadHub } from "../_shared/hubInfo.ts";
+import { sendEmail } from "../_shared/email.ts";
+import { corsHeaders, preflight } from "../_shared/cors.ts";
+import { escapeHtml } from "../_shared/digestEmail.ts";
+import { hubUrl } from "../_shared/urls.ts";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
-
-async function sendEmail(to: string, subject: string, html: string) {
-  const key = Deno.env.get("RESEND_API_KEY");
-  if (!key) throw new Error("RESEND_API_KEY not configured");
-  const res = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: "FutureLabs <notifications@futurelabs.ng>", to: [to], subject, html }),
-  });
-  if (!res.ok) throw new Error(`Resend [${res.status}]: ${await res.text()}`);
-}
-
-function signupEmail(name: string, signupUrl: string) {
+function signupEmail(hubName: string, name: string, signupUrl: string) {
+  const hub = escapeHtml(hubName);
   return `<!DOCTYPE html><html><body style="font-family:Inter,Arial,sans-serif;background:#f7f7fb;padding:24px;color:#0f172a;">
   <div style="max-width:560px;margin:0 auto;background:#fff;border-radius:14px;padding:28px;box-shadow:0 4px 16px rgba(15,23,42,0.06);">
     <h1 style="font-size:20px;margin:0 0 16px;color:#1e1b4b;">Complete Your Account Setup</h1>
     <p style="font-size:15px;line-height:1.6;margin-bottom:16px;">Hi ${name || "there"},</p>
     <p style="font-size:15px;line-height:1.6;margin-bottom:24px;">
-      You're enrolled at FutureLabs but haven't created your student account yet.
+      You're enrolled at ${hub} but haven't created your student account yet.
       Click the button below to set up your login and access your classroom.
     </p>
     <a href="${signupUrl}" style="display:inline-block;background:#4f46e5;color:#fff;padding:12px 24px;text-decoration:none;border-radius:8px;font-weight:600;font-size:15px;">
@@ -30,17 +20,18 @@ function signupEmail(name: string, signupUrl: string) {
     </a>
     <p style="font-size:13px;color:#64748b;margin-top:24px;word-break:break-all;">${signupUrl}</p>
     <hr style="border:none;border-top:1px solid #e5e7eb;margin:24px 0;"/>
-    <p style="font-size:12px;color:#94a3b8;margin:0;">FutureLabs · If you've already signed up, you can ignore this email.</p>
+    <p style="font-size:12px;color:#94a3b8;margin:0;">${hub} · If you've already signed up, you can ignore this email.</p>
   </div></body></html>`;
 }
 
-function profileEmail(name: string, loginUrl: string) {
+function profileEmail(hubName: string, name: string, loginUrl: string) {
+  const hub = escapeHtml(hubName);
   return `<!DOCTYPE html><html><body style="font-family:Inter,Arial,sans-serif;background:#f7f7fb;padding:24px;color:#0f172a;">
   <div style="max-width:560px;margin:0 auto;background:#fff;border-radius:14px;padding:28px;box-shadow:0 4px 16px rgba(15,23,42,0.06);">
     <h1 style="font-size:20px;margin:0 0 16px;color:#1e1b4b;">Complete Your Profile</h1>
     <p style="font-size:15px;line-height:1.6;margin-bottom:16px;">Hi ${name || "there"},</p>
     <p style="font-size:15px;line-height:1.6;margin-bottom:24px;">
-      Your FutureLabs account is active but your profile is incomplete. Please log in and
+      Your ${hub} account is active but your profile is incomplete. Please log in and
       update your name so your tutors and classmates can identify you.
     </p>
     <a href="${loginUrl}" style="display:inline-block;background:#4f46e5;color:#fff;padding:12px 24px;text-decoration:none;border-radius:8px;font-weight:600;font-size:15px;">
@@ -48,61 +39,26 @@ function profileEmail(name: string, loginUrl: string) {
     </a>
     <p style="font-size:13px;color:#64748b;margin-top:24px;word-break:break-all;">${loginUrl}</p>
     <hr style="border:none;border-top:1px solid #e5e7eb;margin:24px 0;"/>
-    <p style="font-size:12px;color:#94a3b8;margin:0;">FutureLabs · Settings → Profile to update your details.</p>
+    <p style="font-size:12px;color:#94a3b8;margin:0;">${hub} · Settings → Profile to update your details.</p>
   </div></body></html>`;
 }
 
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method === "OPTIONS") return preflight(req);
+  const cors = corsHeaders(req);
 
   try {
-    const auth = req.headers.get("Authorization") ?? "";
-    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
-    const FRONTEND_URL = Deno.env.get("FRONTEND_URL") || "https://admin.futurelabs.ng";
-
-    const userClient = createClient(supabaseUrl, anonKey, { global: { headers: { Authorization: auth } } });
-    const { data: userRes } = await userClient.auth.getUser();
-    if (!userRes?.user) {
-      return new Response(JSON.stringify({ error: "Not authenticated" }), {
-        status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
-    const admin = createClient(supabaseUrl, serviceKey);
-    const { data: roleRow } = await admin.from("user_roles").select("role")
-      .eq("user_id", userRes.user.id).eq("role", "admin").maybeSingle();
-    const { data: saRow } = await admin.from("superadmins").select("user_id").eq("user_id", userRes.user.id).maybeSingle();
-    if (!roleRow && !saRow) {
-      return new Response(JSON.stringify({ error: "Admin only" }), {
-        status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
+    const ctx = await requireHub(req, { roles: ["owner", "admin"] });
+    const { admin, asUser: userClient } = ctx;
+    const hub = await loadHub(admin, ctx.hubId);
 
     const { classroom_id } = await req.json();
-    if (!classroom_id) {
-      return new Response(JSON.stringify({ error: "classroom_id is required" }), {
-        status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
+    if (!classroom_id) throw new HttpError(400, "classroom_id is required");
 
     // The service role bypasses RLS, so the hub boundary has to be enforced here
-    const { data: classroom } = await admin.from("classrooms").select("hub_id").eq("id", classroom_id).maybeSingle();
-    if (!classroom) {
-      return new Response(JSON.stringify({ error: "Classroom not found" }), {
-        status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-    if (!saRow) {
-      const { data: member } = await admin.from("hub_members").select("hub_id")
-        .eq("user_id", userRes.user.id).eq("hub_id", classroom.hub_id).maybeSingle();
-      if (!member) {
-        return new Response(JSON.stringify({ error: "Classroom belongs to another hub" }), {
-          status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
-    }
+    const { data: classroom } = await admin.from("classrooms").select("hub_id")
+      .eq("hub_id", ctx.hubId).eq("id", classroom_id).maybeSingle();
+    if (!classroom) throw new HttpError(404, "Classroom not found");
 
     // Same roster the Students tab shows, so what the tab flags is what gets emailed
     const { data: roster, error: rosterErr } = await userClient.rpc("get_classroom_students", { p_classroom_id: classroom_id });
@@ -142,9 +98,9 @@ Deno.serve(async (req) => {
       const results = await Promise.all(batch.map(async ({ e, kind }) => {
         try {
           if (kind === "signup") {
-            await sendEmail(e.email, "Complete your FutureLabs account setup", signupEmail(e.full_name, `${FRONTEND_URL}/students/${e.id}`));
+            await sendEmail(hub, { to: e.email, subject: `Complete your ${hub.name} account setup`, html: signupEmail(hub.name, e.full_name, hubUrl(hub.slug, `/students/${e.id}`)) });
           } else {
-            await sendEmail(e.email, "Please complete your FutureLabs profile", profileEmail(e.full_name, `${FRONTEND_URL}/profile`));
+            await sendEmail(hub, { to: e.email, subject: `Please complete your ${hub.name} profile`, html: profileEmail(hub.name, e.full_name, hubUrl(hub.slug, "/profile")) });
           }
           return { ok: true as const, e, kind };
         } catch (err) {
@@ -160,14 +116,14 @@ Deno.serve(async (req) => {
         if (res.kind === "signup") {
           signupSent++;
           notifRows.push({
-            user_id: null, enrollment_id: res.e.id, type: "account_reminder",
+            hub_id: ctx.hubId, user_id: null, enrollment_id: res.e.id, type: "account_reminder",
             title: "Account setup reminder sent", message: `Signup link sent to ${res.e.email}`,
             channel: "email", sent_at: new Date().toISOString(),
           });
         } else {
           profileSent++;
           notifRows.push({
-            user_id: res.e.user_id, enrollment_id: res.e.id, type: "profile_reminder",
+            hub_id: ctx.hubId, user_id: res.e.user_id, enrollment_id: res.e.id, type: "profile_reminder",
             title: "Profile completion reminder sent", message: `Profile reminder sent to ${res.e.email}`,
             channel: "email", sent_at: new Date().toISOString(),
           });
@@ -179,17 +135,15 @@ Deno.serve(async (req) => {
       await admin.from("notifications").insert(notifRows);
     }
 
-    await admin.from("audit_logs").insert({
-      user_id: userRes.user.id, action: "account_reminders", entity_type: "notification", entity_id: null,
+    await userClient.from("audit_logs").insert({
+      user_id: ctx.userId, action: "account_reminders", entity_type: "notification", entity_id: null,
       details: { classroom_id, signup_sent: signupSent, profile_sent: profileSent, failed },
     });
 
     return new Response(JSON.stringify({ signup_sent: signupSent, profile_sent: profileSent, failed, errors: errors.slice(0, 10) }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: { ...cors, "Content-Type": "application/json" },
     });
   } catch (e) {
-    return new Response(JSON.stringify({ error: (e as Error).message }), {
-      status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    return errorResponse(e, cors);
   }
 });

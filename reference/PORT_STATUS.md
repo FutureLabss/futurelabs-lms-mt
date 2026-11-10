@@ -119,34 +119,34 @@ Other baseline objects
 
 | Function | Status | Notes |
 |---|---|---|
-| calendar-feed | todo | Hub time zone; token is the credential |
-| capture-lead | todo | Public; hub from slug |
-| check-due-reminders | todo | Cron → `forEachActiveHub` |
-| delete-user | todo | |
-| delete-user-account | todo | |
-| email-unsubscribe | todo | |
-| generate-curriculum | todo | |
+| calendar-feed | ported | Hub from the token row; hub time zone; UIDs unchanged for slug `futurelabs` |
+| capture-lead | ported | Public; hub from `get_public_hub(hub_slug)`; now accepts trial hubs; CORS stays `*` (embedded on hub websites) |
+| check-due-reminders | ported | Cron per hub at 08:00 hub time (`hub_job_runs` claim); `overdue_escalations_due(p_hub_id)`; owner/admin can run it for their hub |
+| delete-user | ported | Hub-scoped: removes the membership; deletes the sign-in only if no hub uses it |
+| delete-user-account | ported | Owner/admin; every lookup by hub; sign-in deleted only when no other membership remains |
+| email-unsubscribe | ported | Hub from the signed token (`{h, e}`) |
+| generate-curriculum | ported | Now requires a hub member (owner/admin/manager/staff); `GOOGLE_AI_KEY` stays a platform key |
 | impersonate-user | ported | Platform admins only; target must be a member of `x-hub-id`; link lands on the hub host (step 11) |
 | invite-admin | ported | Hub owner or platform admin (decision 1: admin invites are the owner's; `create_admin_invite` checks again); `redirectTo: hubUrl` (step 11) |
-| paystack-init | todo | Paystack secret per hub via Vault |
-| paystack-verify | todo | Webhook: hub from reference/metadata |
-| process-lead-follow-ups | todo | Cron |
-| process-marketing-campaigns | todo | Cron |
-| resend-marketing-webhook | todo | Webhook secret per hub |
-| send-account-reminders | todo | |
-| send-bulk-email | todo | Sender per hub |
-| send-certificate-email | todo | Hub branding |
-| send-demo-inquiry | todo | |
-| send-demo-invite | todo | |
-| send-dropout-outreach | todo | Cron |
-| send-hub-invite | todo | `redirectTo: hubUrl` |
-| send-notification | todo | |
-| send-onboarding-emails | todo | Cron |
-| send-recurring-reminders | todo | Cron |
-| send-staff-invitation | todo | `redirectTo: hubUrl` |
-| send-weekly-digest | todo | Cron |
-| superadmin-daily-brief | todo | Platform-level or per hub? |
-| unsubscribe-lead | todo | |
+| paystack-init | ported | Secret from Vault `paystack_secret_key`; reference `PSK-<hub_id>-…`; `metadata.hub_id` |
+| paystack-verify | ported | Hub from the reference (fallback `x-hub-id` for old refs); verified with that hub's secret; invoice must belong to the enrolment in that hub |
+| process-lead-follow-ups | ported | Cron, one pass per hub |
+| process-marketing-campaigns | ported | Cron, one pass per hub |
+| resend-marketing-webhook | ported | Delivery row by message id → hub → verify with that hub's Vault `resend_webhook_secret` |
+| send-account-reminders | ported | Owner/admin; classroom must be in the hub; links via `hubUrl` |
+| send-bulk-email | ported | Owner/admin; every query by hub; `money()` for {{outstanding}} |
+| send-certificate-email | ported | Hub branding; link `hubUrl(slug, /certificate/…)` |
+| send-demo-inquiry | ported | Platform contact form (`PLATFORM_CONTACT_EMAIL`, `PLATFORM_NAME`, `rootUrl`) |
+| send-demo-invite | ported | **Disabled (410)**: it made anyone a permanent admin of a fixed hub once demo expiry was dropped |
+| send-dropout-outreach | ported | Cron per hub at 09:00 hub time; WhatsApp via the hub's Twilio secrets |
+| send-hub-invite | ported | Platform admins; everything read from the invitation row for the token |
+| send-notification | ported | Hub from body `hub_id` / `x-hub-id` (service role) or `requireHub` (owner/admin); hub branding, currency, bank details |
+| send-onboarding-emails | ported | Cron per hub (SQL works out 09:00 hub time) or owner/admin |
+| send-recurring-reminders | ported | Cron per hub at 08:00 hub time; owner/admin run covers only their hub |
+| send-staff-invitation | ported | Owner/admin; links via `hubUrl` |
+| send-weekly-digest | ported | Cron per hub or owner/admin; sender per hub |
+| superadmin-daily-brief | ported | Per hub, to that hub's owners (decision 1), 07:00 hub time |
+| unsubscribe-lead | ported | Hub from the delivery row |
 
 ## Decisions (owner, 2026-11-09)
 
@@ -173,9 +173,24 @@ Other baseline objects
 - `DemoPage` and the unrouted `Index` page were removed (demo expiry was dropped, decision 2; neither page had a route after step 10).
 - `check-tenant-literals` now also exempts `src/test/` (the test hub fixture carries the first hub's NGN/en-NG/Lagos settings so existing expectations hold).
 
+## Edge Functions (step 13)
+
+- Shared: `_shared/hub.ts` (`requireHub`, `isCron`/`requireCron`, `forEachActiveHub` with full hub info), `_shared/hubInfo.ts` (`loadHub`, `money`, `formatDate`, `hubToday`, `toE164` with the dial code from the hub locale's region), `_shared/email.ts` (`sendEmail(hub, …)`: sender = `hub_settings.email_from`, else `<hub name> <EMAIL_FROM_ADDRESS>`; reply-to defaults to `branding.contact_email`), `_shared/whatsapp.ts` (Twilio per hub from Vault), `_shared/urls.ts` (`hubUrl`/`rootUrl`).
+- Per-hub Vault secrets (`set_hub_secret`): `paystack_secret_key`, `twilio_account_sid`, `twilio_auth_token`, `twilio_whatsapp_number`, `resend_webhook_secret`.
+- Platform env (not per hub): `ROOT_DOMAIN`, `CRON_SECRET` (= Vault `crm_cron_secret`), `RESEND_API_KEY`, `EMAIL_FROM_ADDRESS`, `UNSUBSCRIBE_SECRET`, `PLATFORM_CONTACT_EMAIL`, `PLATFORM_NAME`, `GOOGLE_AI_KEY`. No longer read: `FRONTEND_URL`, `MARKETING_FROM`, `PAYMENTS_REPLY_TO`, `RESEND_WEBHOOK_SECRET`, `PAYSTACK_SECRET_KEY`, `TWILIO_*`.
+- Behaviour changes: daily jobs run at a fixed hub-local hour (same hour for Lagos; recurring reminders ~20 min earlier than the old 08:30); `send-notification` and `check-due-reminders` now need an owner/admin token, the service-role key or the cron secret (they accepted anyone before); new-enrolment alerts go to the hub's `contact_email` plus its owners (they went to two fixed addresses).
+
 ## Open questions
 
-(none)
+From step 13 (code works as described; these are policy calls):
+1. **Paystack currency:** the old code always charged NGN, even on a USD invoice. Kept as "charge in the hub's currency" (TODO in `paystack-init`). Charge a USD invoice in USD?
+2. **Paystack as evidence:** `paystack-verify` still sets `paid_at = now()` and leaves `paid_at_actual`/`paid_at_source` empty, as before. Fill them (`paid_at_source = 'paystack'`) at verify time?
+3. **Daily brief revenue:** a Paystack payment writes a `payments` row and marks its installment paid; the brief sums both legs, so such a payment counts twice on that day. Same as before and as `get_finance_summary`. Intended?
+4. **Resend webhook secret:** all mail goes through one platform Resend account, which normally has one webhook secret, so every hub's Vault `resend_webhook_secret` would hold the same value. Make it a platform secret, or will hubs bring their own Resend accounts?
+5. **Marketing role:** may `marketing` members send digest/onboarding tests and bulk email? Currently owner/admin only.
+6. **Deleting sign-ins:** a hub admin's delete removes the person from the hub and deletes the sign-in only when no hub uses it. Or reserve sign-in deletion for platform admins?
+7. **Demo invites:** `send-demo-invite` is disabled. Remove it, or rebuild later as "platform admin creates a sandbox hub"?
+8. **Dropout WhatsApp opt-in:** outreach ignores the `whatsapp_ok` flag, as the baseline did. Respect it?
 
 ## Follow-ups (scheduled, not blocking)
 

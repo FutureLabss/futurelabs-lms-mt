@@ -1,64 +1,56 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
+// Remove a person's sign-in once they have nothing left in this hub (x-hub-id).
+// The sign-in is shared by every hub they belong to: a hub admin removes only
+// this hub's memberships, and the auth user is deleted only when no hub has an
+// enrollment or membership for them.
+import { requireHub, errorResponse, HttpError } from '../_shared/hub.ts';
+import { corsHeaders, preflight } from '../_shared/cors.ts';
 
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+  if (req.method === 'OPTIONS') return preflight(req);
+  const cors = corsHeaders(req);
+  const json = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
   try {
-    const authHeader = req.headers.get("Authorization");
-    if (!authHeader) return json({ error: "Missing authorization" }, 401);
-
-    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
-
-    // Verify caller is an admin
-    const userClient = createClient(supabaseUrl, anonKey, {
-      global: { headers: { Authorization: authHeader } },
-    });
-    const { data: userData, error: userErr } = await userClient.auth.getUser();
-    if (userErr || !userData.user) return json({ error: "Unauthorized" }, 401);
-
-    const { data: roleCheck } = await userClient.rpc("has_role" as any, {
-      _user_id: userData.user.id,
-      _role: "admin",
-    });
-    if (!roleCheck) return json({ error: "Only admins can delete user accounts" }, 403);
+    const ctx = await requireHub(req, { roles: ['owner', 'admin'] });
+    const { admin, hubId } = ctx;
 
     const { user_id } = await req.json();
-    if (!user_id || typeof user_id !== "string") {
-      return json({ error: "user_id required" }, 400);
-    }
+    if (!user_id || typeof user_id !== 'string') throw new HttpError(400, 'user_id required');
 
-    const admin = createClient(supabaseUrl, serviceKey);
-
-    // Only delete auth user if they have no remaining enrollments
+    // Only delete if they have no remaining enrollments in this hub
     const { count } = await admin
-      .from("enrollments")
-      .select("id", { count: "exact", head: true })
-      .eq("user_id", user_id);
+      .from('enrollments')
+      .select('id', { count: 'exact', head: true })
+      .eq('hub_id', hubId)
+      .eq('user_id', user_id);
+    if ((count ?? 0) > 0) return json({ deleted: false, reason: 'user_has_other_enrollments' });
 
-    if ((count ?? 0) > 0) {
-      return json({ deleted: false, reason: "user_has_other_enrollments" });
+    const { data: roles } = await admin
+      .from('hub_memberships').select('role')
+      .eq('hub_id', hubId).eq('user_id', user_id).neq('status', 'removed');
+    if ((roles || []).some((r) => r.role === 'owner' || r.role === 'admin')) {
+      throw new HttpError(403, 'Cannot delete an admin account from this flow');
     }
+    await admin.from('hub_memberships').delete().eq('hub_id', hubId).eq('user_id', user_id);
+
+    const [{ count: elsewhere }, { count: memberships }] = await Promise.all([
+      admin.from('enrollments').select('id', { count: 'exact', head: true }).eq('user_id', user_id),
+      admin.from('hub_memberships').select('id', { count: 'exact', head: true }).eq('user_id', user_id).neq('status', 'removed'),
+    ]);
+    if ((elsewhere ?? 0) > 0 || (memberships ?? 0) > 0) {
+      return json({ deleted: false, removed_from_hub: true, reason: 'user_belongs_to_other_hubs' });
+    }
+
+    const { data: platform } = await admin.from('platform_admins').select('user_id').eq('user_id', user_id).maybeSingle();
+    if (platform) return json({ deleted: false, removed_from_hub: true, reason: 'platform_admin' });
 
     const { error: deleteErr } = await admin.auth.admin.deleteUser(user_id);
-    if (deleteErr) return json({ error: deleteErr.message }, 500);
+    if (deleteErr) throw new HttpError(500, deleteErr.message);
 
     return json({ deleted: true });
   } catch (e) {
     console.error(e);
-    return json({ error: (e as Error).message }, 500);
+    return errorResponse(e, cors);
   }
 });
-
-function json(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
-  });
-}

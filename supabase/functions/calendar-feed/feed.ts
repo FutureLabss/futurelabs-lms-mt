@@ -12,8 +12,6 @@ export interface FeedEvent {
   updated_at: string | null;
 }
 
-const TZ = 'Africa/Lagos';
-
 function escapeText(value: string): string {
   return value
     .replace(/\\/g, '\\\\')
@@ -47,22 +45,23 @@ function utcStamp(iso: string): string {
   return new Date(iso).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
 }
 
-// All-day events are stored as local midnight; Lagos is UTC+1 with no DST.
-function localDate(iso: string): string {
-  const local = new Date(new Date(iso).getTime() + 60 * 60 * 1000);
-  return local.toISOString().slice(0, 10).replace(/-/g, '');
+// All-day events are stored as midnight in the hub's time zone.
+function localDate(iso: string, timeZone: string): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date(iso)).replace(/-/g, '');
 }
 
-export function buildCalendarFeed(events: FeedEvent[], calendarName: string, now: Date = new Date()): string {
+export function buildCalendarFeed(
+  events: FeedEvent[], calendarName: string, now: Date = new Date(), timeZone = 'UTC',
+): string {
   const stamp = utcStamp(now.toISOString());
   const lines: string[] = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//FutureLabs LMS//Calendar Feed//EN',
+    'PRODID:-//LMS//Calendar Feed//EN',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
     `X-WR-CALNAME:${escapeText(calendarName)}`,
-    `X-WR-TIMEZONE:${TZ}`,
+    `X-WR-TIMEZONE:${timeZone}`,
     'REFRESH-INTERVAL;VALUE=DURATION:PT1H',
     'X-PUBLISHED-TTL:PT1H',
   ];
@@ -70,7 +69,7 @@ export function buildCalendarFeed(events: FeedEvent[], calendarName: string, now
   for (const e of events) {
     lines.push('BEGIN:VEVENT', `UID:${e.uid}`, `DTSTAMP:${stamp}`);
     if (e.all_day) {
-      lines.push(`DTSTART;VALUE=DATE:${localDate(e.starts_at)}`, `DTEND;VALUE=DATE:${localDate(e.ends_at)}`);
+      lines.push(`DTSTART;VALUE=DATE:${localDate(e.starts_at, timeZone)}`, `DTEND;VALUE=DATE:${localDate(e.ends_at, timeZone)}`);
     } else {
       lines.push(`DTSTART:${utcStamp(e.starts_at)}`, `DTEND:${utcStamp(e.ends_at)}`);
     }

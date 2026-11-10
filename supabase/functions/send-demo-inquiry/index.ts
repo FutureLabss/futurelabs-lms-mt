@@ -1,7 +1,9 @@
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
+// Platform contact form (root-domain landing page): a prospective school asks for a
+// demo. Goes to the platform's own inbox (PLATFORM_CONTACT_EMAIL), sent as the
+// platform (PLATFORM_NAME, EMAIL_FROM_ADDRESS) — never as any hub.
+import { corsHeaders as corsFor, preflight } from "../_shared/cors.ts";
+import { escapeHtml } from "../_shared/digestEmail.ts";
+import { rootUrl } from "../_shared/urls.ts";
 
 interface Payload {
   name: string;
@@ -12,12 +14,22 @@ interface Payload {
 }
 
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method === "OPTIONS") return preflight(req);
+  const corsHeaders = corsFor(req);
 
   try {
     const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY")!;
+    const to = Deno.env.get("PLATFORM_CONTACT_EMAIL");
+    const fromAddress = Deno.env.get("EMAIL_FROM_ADDRESS");
+    const platform = Deno.env.get("PLATFORM_NAME") || "Learning Platform";
+    if (!to || !fromAddress) throw new Error("PLATFORM_CONTACT_EMAIL / EMAIL_FROM_ADDRESS not configured");
+
     const payload: Payload = await req.json();
-    const { name, email, organization, size, message } = payload;
+    const name = escapeHtml(String(payload.name ?? ""));
+    const email = escapeHtml(String(payload.email ?? ""));
+    const organization = escapeHtml(String(payload.organization ?? ""));
+    const size = escapeHtml(String(payload.size ?? ""));
+    const message = escapeHtml(String(payload.message ?? ""));
 
     const html = `
 <!DOCTYPE html>
@@ -27,13 +39,13 @@ Deno.serve(async (req) => {
   <div style="max-width:560px;margin:0 auto;background:#fff;border-radius:16px;padding:40px;box-shadow:0 1px 3px rgba(0,0,0,.08)">
     <div style="display:flex;align-items:center;gap:10px;margin-bottom:24px">
       <div style="width:36px;height:36px;background:#7c3aed;border-radius:8px;display:flex;align-items:center;justify-content:center">
-        <span style="color:#fff;font-weight:700;font-size:16px">F</span>
+        <span style="color:#fff;font-weight:700;font-size:16px">${escapeHtml(platform.charAt(0))}</span>
       </div>
-      <span style="font-size:18px;font-weight:700"><span style="color:#7c3aed">Future</span>Labs LMS</span>
+      <span style="font-size:18px;font-weight:700"><a href="${rootUrl("/")}" style="color:#7c3aed;text-decoration:none">${escapeHtml(platform)}</a></span>
     </div>
 
     <h2 style="margin:0 0 6px;font-size:20px;font-weight:700">New Demo Inquiry 🎉</h2>
-    <p style="margin:0 0 28px;color:#6b7280;font-size:14px">Someone is interested in getting started with FutureLabs LMS.</p>
+    <p style="margin:0 0 28px;color:#6b7280;font-size:14px">Someone is interested in getting started with ${escapeHtml(platform)}.</p>
 
     <table style="width:100%;border-collapse:collapse">
       <tr>
@@ -76,10 +88,10 @@ Deno.serve(async (req) => {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        from: "FutureLabs LMS <no-reply@futurelabs.ng>",
-        to: ["manny@futurelabs.com.ng"],
-        reply_to: email,
-        subject: `Demo inquiry from ${name}${organization ? ` — ${organization}` : ''}`,
+        from: `${platform.replace(/[<>"]/g, "")} <${fromAddress}>`,
+        to: [to],
+        reply_to: payload.email,
+        subject: `Demo inquiry from ${payload.name}${payload.organization ? ` — ${payload.organization}` : ''}`,
         html,
       }),
     });

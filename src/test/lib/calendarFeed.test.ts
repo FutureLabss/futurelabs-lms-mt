@@ -48,7 +48,7 @@ describe('buildCalendarFeed', () => {
 
   it('writes all-day events as Lagos-local dates', () => {
     const allDay: FeedEvent = { ...CLASS, kind: 'cohort', all_day: true, starts_at: '2026-10-18T23:00:00+00:00', ends_at: '2026-10-19T23:00:00+00:00' };
-    const out = lines(buildCalendarFeed([allDay], 'x', now));
+    const out = lines(buildCalendarFeed([allDay], 'x', now, 'Africa/Lagos'));
     expect(out).toContain('DTSTART;VALUE=DATE:20261019');
     expect(out).toContain('DTEND;VALUE=DATE:20261020');
   });

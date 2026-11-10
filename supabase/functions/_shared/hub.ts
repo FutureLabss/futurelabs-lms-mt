@@ -9,6 +9,7 @@
 //  3. The service-role client bypasses RLS, so every query must filter .eq('hub_id', ctx.hubId).
 //  4. Per-hub secrets come from Vault, never from Deno.env.
 import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
+import { HUB_COLUMNS, toHubInfo, type HubInfo } from './hubInfo.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY')!;
@@ -84,28 +85,34 @@ export async function getHubSecret(admin: SupabaseClient, hubId: string, name: s
 }
 
 /**
- * Cron jobs (check-due-reminders, send-weekly-digest, refresh_student_risk_flags…):
- * loop over active hubs; pass hub_id explicitly on every write.
- * One hub failing does not stop the others.
+ * Cron jobs (check-due-reminders, send-weekly-digest, …): pg_cron calls each
+ * function hourly through call_edge_function() with the x-cron-secret header
+ * (Vault 'crm_cron_secret' = this platform's CRON_SECRET env). Loop over active
+ * hubs and filter every query by hub.id; one hub failing does not stop the others.
  */
+export function isCron(req: Request): boolean {
+  const secret = Deno.env.get('CRON_SECRET');
+  return !!secret && req.headers.get('x-cron-secret') === secret;
+}
+
+export function requireCron(req: Request) {
+  if (!isCron(req)) throw new HttpError(401, 'Cron secret required');
+}
+
 export async function forEachActiveHub(
-  fn: (hub: { id: string; slug: string; time_zone: string }, admin: SupabaseClient) => Promise<void>,
+  fn: (hub: HubInfo, admin: SupabaseClient) => Promise<unknown>,
 ) {
   const admin = serviceClient();
-  const { data, error } = await admin
-    .from('hubs')
-    .select('id, slug, hub_settings!inner(time_zone)')
-    .in('status', ['trial', 'active']);
+  const { data, error } = await admin.from('hubs').select(HUB_COLUMNS).in('status', ['trial', 'active']);
   if (error) throw error;
 
-  const results: Array<{ hub: string; ok: boolean; error?: string }> = [];
-  for (const h of data ?? []) {
-    const settings = Array.isArray(h.hub_settings) ? h.hub_settings[0] : h.hub_settings;
+  const results: Array<{ hub: string; ok: boolean; result?: unknown; error?: string }> = [];
+  for (const row of data ?? []) {
+    const hub = toHubInfo(row);
     try {
-      await fn({ id: h.id, slug: h.slug, time_zone: settings.time_zone }, admin);
-      results.push({ hub: h.slug, ok: true });
+      results.push({ hub: hub.slug, ok: true, result: await fn(hub, admin) });
     } catch (e) {
-      results.push({ hub: h.slug, ok: false, error: String(e) });
+      results.push({ hub: hub.slug, ok: false, error: String(e) });
     }
   }
   return results;

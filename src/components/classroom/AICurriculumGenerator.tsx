@@ -1,6 +1,7 @@
 // @ts-nocheck — pre-existing schema/typegen mismatch (LMS tables not in DB); unblocks build.
 import { memo, useMemo, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
+import { getActiveHub } from '@/integrations/supabase/client';
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string;
 import { Button } from '@/components/ui/button';
@@ -176,7 +177,7 @@ export function AICurriculumGenerator({
         `${SUPABASE_URL}/functions/v1/generate-curriculum`,
         {
           method: 'POST',
-          headers: { Authorization: `Bearer ${token}` },
+          headers: { Authorization: `Bearer ${token}`, 'x-hub-id': getActiveHub() ?? '' },
           body: form,
         }
       );
