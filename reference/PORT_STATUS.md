@@ -109,6 +109,8 @@ Other baseline objects
 | Object | Where | Status | Notes |
 |---|---|---|---|
 | type app_role | — | dropped | Replaced by `hub_memberships.role` text check |
+| pg_cron jobs (11, not in the dump) | 0015 scheduled_jobs | tested | Daily SQL jobs per hub at local 04:00 / 08:15 / 08:30 / 08:45 via `run_hub_daily_jobs()` + `hub_job_runs`; Edge Function jobs via `call_edge_function()` with URL + secret from Vault |
+| — | hub_job_runs (new) | tested | One row per (hub, job, local date) |
 | view enrollments_needing_duplicate_review | 0002 | ported | Grouped per hub; `security_invoker` |
 | storage policies (14) + buckets | 0014 storage | tested | Buckets created in the migration (were dashboard-made), public as before, plus `branding`. Paths start `<hub_id>/`; anonymous insert-only under an open hub (decision 6); submissions `<hub_id>/<user_id>/…`; 'anyone updates student photos' narrowed to uploader/admins |
 | trigger on auth.users (`handle_new_user`) | 0002, 0013 | tested | Not in the dump (auth schema); recreated. 0013 adds the pending-admin-invite half |
@@ -168,6 +170,9 @@ Other baseline objects
 (none)
 
 ## Follow-ups (scheduled, not blocking)
+
+- **Vault, per environment (not in git):** `select vault.create_secret('<https://<project-ref>.supabase.co>', 'project_url'); select vault.create_secret('<random>', 'crm_cron_secret');` — until both exist, scheduled Edge Function calls are skipped.
+- **Old leaked token:** the old migration `20260515000001` committed a JWT in the `daily-due-reminders` cron header. Check which key it is and rotate it if it is still valid.
 
 - **Private receipts:** payment-evidence and payment-receipts are public buckets (as before). Move them to private buckets with signed URLs in the app.
 
