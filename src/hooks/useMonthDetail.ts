@@ -45,7 +45,7 @@ export function useMonthDetail(month: string | null, basis: 'due' | 'paid' = 'du
           data: [
             ...(instRes.data || []).map((r: Record<string, unknown>) => ({ ...r, _source: 'installment', _date: r[instDateCol] })),
             ...(payRes.data || []).map((r: Record<string, unknown>) => ({ ...r, _source: 'payment', _date: r.payment_date })),
-          ].sort((a, b) => new Date(b._date).getTime() - new Date(a._date).getTime()),
+          ].sort((a, b) => new Date(String(b._date)).getTime() - new Date(String(a._date)).getTime()),
         })),
         supabase
           .from('other_income')

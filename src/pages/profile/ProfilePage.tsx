@@ -14,6 +14,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { toast } from 'sonner';
 import { AlertTriangle, CheckCircle2, ClipboardList, Save, UserCircle } from 'lucide-react';
 import { formatMoney, hubLocale } from '@/lib/hubFormat';
+import { useHub } from '@/hubs/HubProvider';
 
 const SOCIAL_MEDIA_DOMAINS = ['linkedin.com', 'twitter.com', 'x.com', 'instagram.com', 'facebook.com', 'tiktok.com', 'github.com', 'youtube.com', 'threads.net'];
 
@@ -28,6 +29,7 @@ function isValidSocialMediaUrl(url: string): boolean {
 }
 
 export default function ProfilePage() {
+  const hubId = useHub().hub.id;
   const { user } = useAuth();
   const [profile, setProfile] = useState({ full_name: '', email: '', phone: '' });
   const [enrollments, setEnrollments] = useState<any[]>([]);
@@ -148,6 +150,7 @@ export default function ProfilePage() {
         customFields
           .filter(field => customValues[field.key]?.trim())
           .map(field => ({
+            hub_id: hubId,
             enrollment_id: enrollmentId,
             field_id: field.id,
             value: customValues[field.key],
@@ -155,7 +158,7 @@ export default function ProfilePage() {
       );
 
       if (fieldValues.length > 0) {
-        const { error } = await supabase.from('field_values').upsert(fieldValues, { onConflict: 'enrollment_id,field_id' });
+        const { error } = await supabase.from('field_values').upsert(fieldValues, { onConflict: 'hub_id,enrollment_id,field_id' });
         if (error) throw error;
       }
       toast.success('Enrollment information saved');

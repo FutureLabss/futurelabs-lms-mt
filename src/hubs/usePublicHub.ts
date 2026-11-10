@@ -3,6 +3,19 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { resolveHub } from '@/hubs/resolveHub';
+import { getActiveHub } from '@/integrations/supabase/client';
+
+let publicHubId: string | null = null;
+
+/**
+ * The first folder of every storage path (storage policies require "<hub_id>/…"):
+ * the signed-in hub, else this host's hub for public pages (enrol, photos).
+ */
+export function hubStorageFolder(): string {
+  const id = getActiveHub() ?? publicHubId;
+  if (!id) throw new Error('No hub for this upload');
+  return id;
+}
 
 export interface PublicHub {
   hub_id: string;
@@ -28,7 +41,9 @@ export function usePublicHub() {
     let cancelled = false;
     supabase.rpc('get_public_hub', { p_slug: slug }).then(({ data }) => {
       if (cancelled) return;
-      setHub(((data as PublicHub[] | null) ?? [])[0] ?? null);
+      const found = ((data as PublicHub[] | null) ?? [])[0] ?? null;
+      publicHubId = found?.hub_id ?? null;
+      setHub(found);
       setLoading(false);
     });
     return () => { cancelled = true; };

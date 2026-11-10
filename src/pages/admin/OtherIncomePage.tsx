@@ -19,6 +19,7 @@ import { Plus, Pencil, Trash2, Wallet, TrendingUp, Repeat, Check, Square, Mail, 
 import { toast } from 'sonner';
 import { StatCard } from '@/components/shared/StatCard';
 import { formatMoney, hubLocale, currencySymbol } from '@/lib/hubFormat';
+import { useHub } from '@/hubs/HubProvider';
 
 const CATEGORIES = ['workspace', 'rental', 'consulting', 'event', 'other'];
 const fmt = (v: number) => `${formatMoney(v)}`;
@@ -42,6 +43,7 @@ const blankForm = {
 };
 
 export default function OtherIncomePage() {
+  const hubId = useHub().hub.id;
   const { user } = useAuth();
   const queryClient = useQueryClient();
 
@@ -224,6 +226,7 @@ export default function OtherIncomePage() {
       } else {
         // Create new one-off income
         const { error } = await supabase.from('other_income').insert({
+          hub_id: hubId,
           category: form.category,
           payer_name: form.payer_name,
           amount,

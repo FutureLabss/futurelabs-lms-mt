@@ -171,7 +171,7 @@ export default function PayrollPage() {
         amount,
         status: 'pending',
         notes: runForm.notes || null,
-      }, { onConflict: 'staff_id,pay_month' });
+      }, { onConflict: 'hub_id,staff_id,pay_month' });
       if (error) throw error;
       toast.success('Payroll entry saved');
       setRunOpen(false);

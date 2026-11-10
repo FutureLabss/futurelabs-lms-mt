@@ -195,7 +195,7 @@ function HubRoutes() {
         <Route path="/accept-hub-invitation" element={<AcceptHubInvitationPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/set-password" element={<SetPasswordPage />} />
-        <Route path="/*" element={<HubProvider><HubAppRoutes /></HubProvider>} />
+        <Route path="/*" element={<HubApp />} />
       </Routes>
     </Suspense>
   );
@@ -254,6 +254,18 @@ function PrefetchChunks() {
     return () => clearTimeout(id);
   }, [hasRole]);
   return null;
+}
+
+// Signed-out visitors are sent to sign in only for paths the app has; anything
+// else is a plain 404 rather than a login prompt.
+const APP_SECTIONS = ['/admin', '/staff', '/student', '/org', '/profile', '/notifications'];
+
+function HubApp() {
+  const { user, loading } = useAuth();
+  const { pathname } = useLocation();
+  const known = pathname === '/' || APP_SECTIONS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+  if (!loading && !user && !known) return <Suspense fallback={<PageSpinner />}><NotFound /></Suspense>;
+  return <HubProvider><HubAppRoutes /></HubProvider>;
 }
 
 function HubAppRoutes() {

@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { AlertTriangle, ArrowRight } from 'lucide-react';
 import { toast } from 'sonner';
+import { useHub } from '@/hubs/HubProvider';
 
 const V2_REQUIRED_PROFILE_FIELDS = [
   'surname', 'first_name', 'date_of_birth', 'sex', 'pwd_status',
@@ -16,6 +17,7 @@ const V2_REQUIRED_PROFILE_FIELDS = [
 ];
 
 export function CompleteProfileBanner() {
+  const hubId = useHub().hub.id;
   const { user } = useAuth();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
@@ -116,13 +118,14 @@ export function CompleteProfileBanner() {
         const fieldValues = customFields
           .filter(f => customValues[f.key])
           .map(f => ({
+            hub_id: hubId,
             enrollment_id: enrollment.id,
             field_id: f.id,
             value: customValues[f.key],
           }));
 
         if (fieldValues.length > 0) {
-          const { error } = await supabase.from('field_values').upsert(fieldValues, { onConflict: 'enrollment_id,field_id' });
+          const { error } = await supabase.from('field_values').upsert(fieldValues, { onConflict: 'hub_id,enrollment_id,field_id' });
           if (error) throw error;
         }
       }

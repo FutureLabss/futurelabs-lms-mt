@@ -19,6 +19,7 @@ function calcTotals(rows: FinanceRow[]) {
 const makeRow = (overrides: Partial<FinanceRow> = {}): FinanceRow => ({
   month: '2026-01-01',
   revenue: 0,
+  revenue_cash: 0,
   other_income_total: 0,
   payroll_total: 0,
   expenses_total: 0,

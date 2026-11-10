@@ -1,6 +1,7 @@
 // @ts-nocheck — pre-existing schema/typegen mismatch (LMS tables not in DB); unblocks build.
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
+import { hubStorageFolder } from '@/hubs/usePublicHub';
 
 export function useCurriculum(cohortId: string) {
   const queryClient = useQueryClient();
@@ -129,7 +130,7 @@ export function useCurriculum(cohortId: string) {
     let fileUrl = opts.url;
     if (opts.file) {
       const ext = opts.file.name.split('.').pop();
-      const path = `${cohortId}/${lessonId}/${Date.now()}.${ext}`;
+      const path = `${hubStorageFolder()}/${cohortId}/${lessonId}/${Date.now()}.${ext}`;
       const { error: upErr } = await supabase.storage
         .from('lesson-materials')
         .upload(path, opts.file, { upsert: true });

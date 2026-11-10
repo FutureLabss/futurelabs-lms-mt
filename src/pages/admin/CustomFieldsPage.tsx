@@ -11,8 +11,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch';
 import { Plus } from 'lucide-react';
 import { toast } from 'sonner';
+import { useHub } from '@/hubs/HubProvider';
 
 export default function CustomFieldsPage() {
+  const hubId = useHub().hub.id;
   const [fields, setFields] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
@@ -31,7 +33,7 @@ export default function CustomFieldsPage() {
 
   const handleCreate = async () => {
     if (!form.label.trim() || !form.key.trim()) { toast.error('Label and key required'); return; }
-    const { error } = await supabase.from('custom_fields').insert(form);
+    const { error } = await supabase.from('custom_fields').insert({ ...form, hub_id: hubId });
     if (error) { toast.error(error.message); return; }
     toast.success('Field created');
     setOpen(false);

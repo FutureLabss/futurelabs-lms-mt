@@ -16,12 +16,14 @@ import { StatCard } from '@/components/shared/StatCard';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { RecurringManager } from '@/components/shared/RecurringManager';
 import { formatMoney, hubLocale, currencySymbol } from '@/lib/hubFormat';
+import { useHub } from '@/hubs/HubProvider';
 
 const CATEGORIES = ['rent', 'utilities', 'supplies', 'internet', 'maintenance', 'marketing', 'travel', 'other'];
 
 const formatCurrency = (val: number) => `${formatMoney(val)}`;
 
 export default function ExpensesPage() {
+  const hubId = useHub().hub.id;
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -70,6 +72,7 @@ export default function ExpensesPage() {
       const amount = parseFloat(form.amount);
       if (!form.category || isNaN(amount) || amount <= 0) throw new Error('Category and valid amount are required');
       const payload = {
+        hub_id: hubId,
         category: form.category,
         vendor_name: form.vendor_name || null,
         amount,

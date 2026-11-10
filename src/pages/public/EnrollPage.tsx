@@ -6,6 +6,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
 import { CheckCircle, Upload, GraduationCap } from 'lucide-react';
+import { hubStorageFolder } from '@/hubs/usePublicHub';
 
 export default function EnrollPage() {
   const [programs, setPrograms] = useState<any[]>([]);
@@ -42,7 +43,7 @@ export default function EnrollPage() {
     }
 
     setUploading(true);
-    const fileName = `${Date.now()}-${file.name}`;
+    const fileName = `${hubStorageFolder()}/${Date.now()}-${file.name}`;
     const { data, error } = await supabase.storage
       .from('payment-evidence')
       .upload(fileName, file);

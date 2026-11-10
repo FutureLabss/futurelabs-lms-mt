@@ -11,8 +11,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch';
 import { Plus } from 'lucide-react';
 import { toast } from 'sonner';
+import { useHub } from '@/hubs/HubProvider';
 
 export default function OrganizationsPage() {
+  const hubId = useHub().hub.id;
   const [orgs, setOrgs] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
@@ -28,7 +30,7 @@ export default function OrganizationsPage() {
 
   const handleCreate = async () => {
     if (!form.organization_name.trim()) { toast.error('Name required'); return; }
-    const { error } = await supabase.from('organizations').insert(form);
+    const { error } = await supabase.from('organizations').insert({ ...form, hub_id: hubId });
     if (error) { toast.error(error.message); return; }
     toast.success('Organization created');
     setOpen(false);

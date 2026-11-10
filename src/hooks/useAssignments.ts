@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/hooks/useAuth';
 import { toast } from 'sonner';
+import { hubStorageFolder } from '@/hubs/usePublicHub';
 
 type UseAssignmentsOptions = {
   enabled?: boolean;
@@ -19,7 +20,7 @@ export type AssignmentSubmissionPayload = {
 
 export async function uploadAssignmentImage(file: File, assignmentId: string, userId: string) {
   const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
-  const path = `${userId}/${assignmentId}/${Date.now()}.${ext}`;
+  const path = `${hubStorageFolder()}/${userId}/${assignmentId}/${Date.now()}.${ext}`;
   const { error } = await supabase.storage.from('assignment-submissions').upload(path, file, { upsert: true });
   if (error) throw error;
   const { data } = supabase.storage.from('assignment-submissions').getPublicUrl(path);
@@ -228,7 +229,7 @@ export function useSubmissions(assignmentId: string) {
         file_url: linkUrl?.trim() || imageUrl || null,
         status: isLate ? 'late' : 'submitted',
         submitted_at: new Date().toISOString(),
-      }, { onConflict: 'assignment_id,student_id' });
+      }, { onConflict: 'hub_id,assignment_id,student_id' });
       if (error) throw error;
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['submissions', assignmentId] }),

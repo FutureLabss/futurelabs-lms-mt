@@ -21,7 +21,7 @@ interface MockChain {
   order: () => Promise<ChainResult>;
   single: () => Promise<ChainResult>;
   then: (fn: (result: ChainResult) => void, rej?: (err: unknown) => void) => Promise<void>;
-  catch: (fn: (err: unknown) => void) => Promise<void>;
+  catch: (fn: (err: unknown) => void) => Promise<void | ChainResult>;
 }
 
 function makeChain(data: unknown, error: unknown = null): MockChain {

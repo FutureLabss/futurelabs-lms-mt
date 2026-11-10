@@ -13,6 +13,7 @@ import { Plus, FileText } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { toast } from 'sonner';
 import { formatMoney, currencySymbol } from '@/lib/hubFormat';
+import { hubStorageFolder } from '@/hubs/usePublicHub';
 
 export default function StaffInvoicesPage() {
   const { user } = useAuth();
@@ -45,7 +46,7 @@ export default function StaffInvoicesPage() {
       let evidence_url: string | null = null;
       if (form.file) {
         const ext = form.file.name.split('.').pop();
-        const path = `${user.id}/${Date.now()}.${ext}`;
+        const path = `${hubStorageFolder()}/${user.id}/${Date.now()}.${ext}`;
         const { error: upErr } = await supabase.storage.from('payment-evidence').upload(path, form.file);
         if (upErr) throw upErr;
         const { data: pub } = supabase.storage.from('payment-evidence').getPublicUrl(path);

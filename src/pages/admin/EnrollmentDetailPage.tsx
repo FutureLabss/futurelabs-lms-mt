@@ -217,7 +217,7 @@ export default function EnrollmentDetailPage() {
         value: reportingValues[field.key]?.trim() || null,
       }));
       if (rows.length) {
-        const { error } = await supabase.from('field_values').upsert(rows, { onConflict: 'enrollment_id,field_id' });
+        const { error } = await supabase.from('field_values').upsert(rows, { onConflict: 'hub_id,enrollment_id,field_id' });
         if (error) throw error;
       }
       await queryClient.invalidateQueries({ queryKey: ['enrollment-detail', id] });

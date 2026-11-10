@@ -15,6 +15,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Check, X, FileText, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatMoney, currencySymbol } from '@/lib/hubFormat';
+import { hubStorageFolder } from '@/hubs/usePublicHub';
 
 export default function StaffInvoicesAdminPage() {
   const { user } = useAuth();
@@ -49,7 +50,7 @@ export default function StaffInvoicesAdminPage() {
       let evidence_url: string | null = null;
       if (form.file) {
         const ext = form.file.name.split('.').pop();
-        const path = `${user.id}/${Date.now()}.${ext}`;
+        const path = `${hubStorageFolder()}/${user.id}/${Date.now()}.${ext}`;
         const { error: upErr } = await supabase.storage.from('payment-evidence').upload(path, form.file);
         if (upErr) throw upErr;
         const { data: pub } = supabase.storage.from('payment-evidence').getPublicUrl(path);

@@ -14,10 +14,12 @@ import { Switch } from '@/components/ui/switch';
 import { Eye, Plus, Pencil } from 'lucide-react';
 import { toast } from 'sonner';
 import { hubLocale } from '@/lib/hubFormat';
+import { useHub } from '@/hubs/HubProvider';
 
 const BLANK = { program_name: '', description: '', active: true };
 
 export default function ProgramsPage() {
+  const hubId = useHub().hub.id;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [createOpen, setCreateOpen] = useState(false);
@@ -45,8 +47,8 @@ export default function ProgramsPage() {
   const handleCreate = async () => {
     if (!form.program_name.trim()) { toast.error('Name required'); return; }
     setSaving(true);
-    // hub_id is set automatically by the DB trigger (programs_set_hub_id)
     const { error } = await supabase.from('programs').insert({
+      hub_id: hubId,
       program_name: form.program_name.trim(),
       description: form.description.trim() || null,
       active: form.active,

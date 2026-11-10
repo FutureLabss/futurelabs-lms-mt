@@ -212,7 +212,7 @@ export function usePresentationRoster(presentationId: string, cohortId: string) 
         status: 'graded',
         graded_by: user?.id,
         graded_at: new Date().toISOString(),
-      }, { onConflict: 'presentation_id,student_id' });
+      }, { onConflict: 'hub_id,presentation_id,student_id' });
       if (error) throw error;
     },
     onSuccess: refetch,

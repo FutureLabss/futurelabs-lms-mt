@@ -17,11 +17,13 @@ import { ArrowLeft, CreditCard, Building2, Upload, Copy, Check, AlertTriangle, C
 import { toast } from 'sonner';
 import { useHubSettings } from '@/hubs/HubProvider';
 import { formatMoney, hubLocale, currencySymbol } from '@/lib/hubFormat';
+import { hubStorageFolder } from '@/hubs/usePublicHub';
 
 export default function StudentInvoiceDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const bank = useHubSettings().payment_bank;
+  const hubSettings = useHubSettings();
+  const bank = hubSettings.payment_bank;
   const [searchParams, setSearchParams] = useSearchParams();
   const autoPayTriggered = useRef(false);
   const { user } = useAuth();
@@ -124,12 +126,13 @@ export default function StudentInvoiceDetailPage() {
     setSubmitting(true);
     try {
       const ext = bankForm.file.name.split('.').pop();
-      const path = `${user.id}/${id}/${Date.now()}.${ext}`;
+      const path = `${hubStorageFolder()}/${user.id}/${id}/${Date.now()}.${ext}`;
       const { error: upErr } = await supabase.storage.from('payment-receipts').upload(path, bankForm.file);
       if (upErr) throw upErr;
       const { data: pub } = supabase.storage.from('payment-receipts').getPublicUrl(path);
 
       const { error } = await supabase.from('pending_payments').insert({
+        hub_id: hubSettings.hub_id,
         invoice_id: id,
         enrollment_id: invoice.enrollment_id,
         installment_id: bankForm.installment_id || null,

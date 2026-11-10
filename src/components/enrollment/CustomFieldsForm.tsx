@@ -7,6 +7,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { supabase } from '@/lib/supabase';
 import { toast } from 'sonner';
 import { Upload, Loader2, ImageIcon } from 'lucide-react';
+import { hubStorageFolder } from '@/hubs/usePublicHub';
 
 // Max date allowed for DOB: must be at least 8 years old
 const dobMaxDate = (() => {
@@ -108,7 +109,7 @@ export function CustomFieldsForm({ fields, values, onChange }: CustomFieldsFormP
     setUploadingKey(key);
     try {
       const ext = file.name.split('.').pop();
-      const path = `${key}/${crypto.randomUUID()}.${ext}`;
+      const path = `${hubStorageFolder()}/${key}/${crypto.randomUUID()}.${ext}`;
       const { error } = await supabase.storage.from('student-photos').upload(path, file, {
         cacheControl: '3600',
         upsert: false,
