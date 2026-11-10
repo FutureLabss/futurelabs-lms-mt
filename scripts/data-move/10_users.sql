@@ -32,10 +32,14 @@ end $$;
 -- Old profiles had their own id; user_id is the auth user (unique). Old
 -- profiles.organization_id becomes organization_members in the module that loads
 -- organizations (it needs the organization rows first).
+-- handle_new_user already made a bare profile (email + metadata name) for every
+-- user inserted above, so the old values must overwrite it, not yield to it.
 insert into public.profiles (user_id, full_name, email, phone, updated_at)
 select p.user_id, p.full_name, p.email, p.phone, p.updated_at
 from old_public.profiles p
-on conflict (user_id) do nothing;
+on conflict (user_id) do update
+  set full_name = excluded.full_name, email = excluded.email,
+      phone = excluded.phone, updated_at = excluded.updated_at;
 
 select (select count(*) from old_auth.users) as old_users,
        (select count(*) from auth.users)     as new_users;

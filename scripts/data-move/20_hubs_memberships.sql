@@ -7,8 +7,12 @@
 -- =============================================================================
 begin;
 
+-- FutureLabs gets the slug 'futurelabs' whatever it was before: calendar event UIDs
+-- end @<slug>-lms, so subscribers' events keep the UIDs they already have.
 insert into hubs (id, slug, name, status, plan, created_at)
-select id, slug, name,
+select id,
+       case when id = '00000000-0000-0000-0000-000000000001' then 'futurelabs' else slug end,
+       name,
        case when status in ('trial', 'active', 'suspended') then status else 'active' end,
        plan, created_at
 from old_public.hubs
