@@ -2,6 +2,9 @@
 -- 50_validate.sql — run with triggers back on, after every module load.
 -- Generic: reads the catalogue, so it covers every table without edits.
 -- Any row returned = stop and fix before loading the next module.
+-- An FK whose parent table is not loaded yet (not in move.loaded, e.g.
+-- enrollments.cohort_id before the classrooms module) is checked by a later run;
+-- after the last module every parent is loaded and every FK is checked.
 -- =============================================================================
 create temp table if not exists v_problems (check_name text, tbl text, detail text, n bigint);
 truncate v_problems;
@@ -36,6 +39,8 @@ begin
     join pg_attribute ca on ca.attrelid = con.conrelid  and ca.attnum = k.c
     join pg_attribute pa on pa.attrelid = con.confrelid and pa.attnum = k.p
     where con.contype = 'f'
+      and (pl.relnamespace <> 'public'::regnamespace
+           or exists (select 1 from move.loaded l where l.tbl = pl.relname))
     group by con.conname, cl.relname, pl.relname, pl.relnamespace
   loop
     execute format(
