@@ -208,6 +208,11 @@ From step 13 (code works as described; these are policy calls):
 7. **Demo invites:** `send-demo-invite` is disabled. Remove it, or rebuild later as "platform admin creates a sandbox hub"?
 8. **Dropout WhatsApp opt-in:** outreach ignores the `whatsapp_ok` flag, as the baseline did. Respect it?
 
+From steps 17–18 (only matter if the staging run hits them):
+9. **Rows with no hub:** if `35_resolve_hubs` stops on rows whose hub can't be worked out, where do they go? The old schema's own fallback was FutureLabs (its column defaults and `set_hub_id` triggers), but the move won't apply that without your say-so.
+10. **Payroll the old dashboard never showed:** paid payroll on staff rows with NULL `hub_id` was left out of the old finance summary. Count it in the hub of the staff's programme (as the move now does), or leave it out?
+11. **Old 'member' invitations:** they carried no role and are not loaded. Fine to drop them, re-sending any still-pending ones with a real role?
+
 ## Follow-ups (scheduled, not blocking)
 
 - **Vault, per environment (not in git):** `select vault.create_secret('<https://<project-ref>.supabase.co>', 'project_url'); select vault.create_secret('<random>', 'crm_cron_secret');` — until both exist, scheduled Edge Function calls are skipped.
@@ -220,9 +225,17 @@ From step 13 (code works as described; these are policy calls):
 - **App changes from module 3**: the public enrolment page must use `get_public_cohorts(slug)` (anonymous visitors cannot read `cohorts`; in production that list was always empty for them); `CurriculumBuilder.tsx` (v1, unused) goes.
 
 
-- **After step 18 reconciles:** switch finance month bucketing (`get_finance_summary`, `get_enrollment_performance`, and `useMonthDetail` with them) from UTC to the hub's `time_zone`, in its own migration.
+- **After the staging run of 60 reconciles:** switch finance month bucketing (`get_finance_summary`, `get_enrollment_performance`, and `useMonthDetail` with them) from UTC to the hub's `time_zone`, in its own migration.
 
 ## Data-move notes (steps 16–18)
+
+- **Step 17 done:** one file per migration module (`40_module_programs_enrollment_invoicing` … `50_module_invitations`), replica mode, listed in order in `run.sh`. Column lists cover every column the old and new tables share (generated columns excluded); the comparison found no type differences and no column the new schema requires that the old one lacked, except `classroom_id` on tracks/modules/units/lessons/assignment_submissions/presentation_grades (carried from the parent). Before anything loads, `35_resolve_hubs.sql` decides every old row's hub: its own `hub_id`, else its parent's, else (notifications, calendar tokens, audit entries, admin invites) the person's old `hub_members` hub, which was unique per user. **It stops if any row is left without a hub**: the old schema let 20 tables hold NULL `hub_id`, filled from the caller's hub or simply FutureLabs, and the move does not guess. `50_validate` checks FKs only between tables already loaded, so a module isn't failed for a parent that loads later.
+- Fixes found while writing step 17: `10_users` kept the bare profile `handle_new_user` had just made, losing every old phone number (it now overwrites). The old `30` read `old_public.invoices.hub_id`, which never existed (counters now come from the loaded invoices, in module 40). The old template's per-hub invoice prefix (`RHE-`) would have changed RhemaHub's numbering: every hub keeps `INV-`, as the old global sequence had it.
+- Shared custom fields: one copy per hub with the id `md5(old id || hub id)`; each hub's values point at that hub's copy. Old `'member'` and demo invitations are listed, not loaded. `bank_accounts` come from the accounts in the old ledger, with name and format left empty.
+- **Step 18 done:** `60_reconcile.sql` compares, per hub: row counts (old side from the resolver, minus the rows the modules leave out on purpose), money (enrolment cached totals, paid installments, payments), and **every month** from the first finance row to now. The monthly figures are the old `get_finance_summary` body over `old_public` with the hub passed in, against the new function called per hub (as a platform admin, `x-hub-id` set). A suspended hub can't be summarised and is listed. Any difference blocks.
+- What 60 can catch: an old `staff` row with NULL `hub_id` had its payroll left out of the old dashboard (it filtered on `staff.hub_id`), but the resolver places it in its programme's hub, so the new summary counts it. 60 blocks and lists those staff, and the owner decides.
+- **Storage:** `70_storage.sql` finds old-project storage URLs in any text/jsonb column, rewrites each to `<new>/<bucket>/<hub_id>/<path>` using the hub of the row that holds it (replica mode, so `updated_at` and activity events are untouched), and keeps the copy list. `71_copy_storage.mjs` copies those files, is idempotent, and lists unreferenced old files in `orphans.csv` without copying them. Both refuse the production project as a target.
+- **Rehearsed locally**, on the local stack only, against a synthetic `old_public`: the old column lists with no constraints, plus rows for every case above, never `baseline_raw.sql` itself. Every module loads and validates; 60 reconciles to the month and blocks on the NULL-hub payroll case; RLS on the moved rows shows each person only their hub; replica mode wrote no notifications or activity events; every rewritten URL serves its file. Not run against any real database: `run.sh` is yours to run on staging.
 
 - **Step 16 done:** `10_users.sql` and `20_hubs_memberships.sql` use the real old columns (`profiles.user_id`, `hub_members.hub_role`, `enrollments.user_id` with the hub from `programs.hub_id`), add memberships from `classroom_students`/`classroom_staff` for people with no `hub_members` row, and make each old superadmin the **owner** of their hub (decision 1) as well as a platform admin. Not executed: there is no copy of the old database locally (run.sh is yours to run on staging).
 - Old `profiles` keys on `user_id` (it also has its own `id`): 10_users selects `p.user_id`.
