@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from '@/hooks/useAuth';
+import { useHub } from '@/hubs/HubProvider';
 import { useActivityReport, useActivityReportViewers, useCanViewActivityReport } from '@/hooks/useActivityReport';
 import { filterActivity, groupActivityByDay, type ActivityEvent, type ClassroomActivity } from '@/lib/activity';
 import { PageHeader } from '@/components/shared/PageHeader';
@@ -152,7 +152,7 @@ function ManageAccessDialog() {
 
 export default function ActivityReportPage() {
   const navigate = useNavigate();
-  const { isSuperadmin } = useAuth();
+  const isOwner = useHub().hasRole('owner');
   const { data: canView, loading: checking } = useCanViewActivityReport();
   const [range, setRange] = useState('7');
   const [category, setCategory] = useState('all');
@@ -162,7 +162,7 @@ export default function ActivityReportPage() {
 
   const visible = useMemo(() => filterActivity(data.events, search), [data.events, search]);
   const days = useMemo(() => groupActivityByDay(visible), [visible]);
-  const showHub = isSuperadmin && new Set(data.events.map(e => e.hub_id)).size > 1;
+  const showHub = isOwner && new Set(data.events.map(e => e.hub_id)).size > 1;
   const stats = data.stats;
   const n = (v: number | undefined) => (loading && !stats ? '…' : Number(v ?? 0).toLocaleString('en-NG'));
 
@@ -199,7 +199,7 @@ export default function ActivityReportPage() {
               <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
               <SelectContent>{RANGES.map(r => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}</SelectContent>
             </Select>
-            {isSuperadmin && <ManageAccessDialog />}
+            {isOwner && <ManageAccessDialog />}
           </>
         }
       />

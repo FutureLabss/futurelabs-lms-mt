@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { untypedRpc } from '@/lib/untypedRpc';
 import { useAuth } from '@/hooks/useAuth';
+import { useHub } from '@/hubs/HubProvider';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -260,7 +261,8 @@ function ScheduleForm({ cohortId, userId, editing, onSaved }: { cohortId: string
 // ANNOUNCEMENTS TAB
 // --------------------------------------------------------------------------
 export function CohortAnnouncementsTab({ cohortId }: { cohortId: string }) {
-  const { isAdmin, user } = useAuth();
+  const { user } = useAuth();
+  const isAdmin = useHub().hasRole('owner', 'admin');
   const qc = useQueryClient();
   const qk = ['cohort-announcements', cohortId];
   const [open, setOpen] = useState(false);
@@ -417,7 +419,8 @@ function AnnouncementForm({ cohortId, userId, editing, onSaved }: { cohortId: st
 // CHAT TAB
 // --------------------------------------------------------------------------
 export function CohortChatTab({ cohortId }: { cohortId: string }) {
-  const { user, isAdmin } = useAuth();
+  const { user } = useAuth();
+  const isAdmin = useHub().hasRole('owner', 'admin');
   const qc = useQueryClient();
   const qk = ['cohort-messages', cohortId];
   const [draft, setDraft] = useState('');

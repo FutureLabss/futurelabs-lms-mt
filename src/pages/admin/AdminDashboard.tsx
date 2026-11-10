@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
-import { useAuth } from '@/hooks/useAuth';
+import { useHub } from '@/hubs/HubProvider';
 import { StatCard } from '@/components/shared/StatCard';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { StatusBadge } from '@/components/shared/StatusBadge';
@@ -16,7 +16,7 @@ const RECENT_COLS = 'id, full_name, email, total_amount, amount_paid, enrollment
 
 export default function AdminDashboard() {
   const navigate = useNavigate();
-  const { isAdmin, rolesReady } = useAuth();
+  const isAdmin = useHub().hasRole('owner', 'admin');
 
   const { data, isLoading: loading } = useQuery({
     queryKey: ['dashboard'],
@@ -42,8 +42,7 @@ export default function AdminDashboard() {
         recentEnrollments: recentEnrollRes.data || [],
       };
     },
-    // isAdmin starts false and resolves async; rolesReady is the readiness signal
-    enabled: rolesReady && isAdmin,
+    enabled: isAdmin,
     staleTime: 1000 * 60 * 5,
   });
 
@@ -58,7 +57,7 @@ export default function AdminDashboard() {
     { key: 'enrollment_status', header: 'Status', render: (r: any) => <StatusBadge status={r.enrollment_status} /> },
   ], []);
 
-  if (loading || !rolesReady) {
+  if (loading) {
     return (
       <div className="flex items-center justify-center min-h-[60vh]">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />

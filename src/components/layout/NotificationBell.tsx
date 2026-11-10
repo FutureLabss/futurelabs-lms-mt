@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from '@/hooks/useAuth';
+import { useHub } from '@/hubs/HubProvider';
 import { useMyNotifications, type MyNotification } from '@/hooks/useMyNotifications';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -21,7 +21,11 @@ function timeAgo(iso: string): string {
 
 export function NotificationBell({ className }: { className?: string }) {
   const navigate = useNavigate();
-  const { isAdmin, isStaff, isOrganization, isMarketing } = useAuth();
+  const { hasRole } = useHub();
+  const isAdmin = hasRole('owner', 'admin');
+  const isStaff = hasRole('staff') && !isAdmin;
+  const isOrganization = hasRole('sponsor');
+  const isMarketing = hasRole('marketing');
   const { data, unreadCount, markRead, markAllRead } = useMyNotifications();
   const [open, setOpen] = useState(false);
 

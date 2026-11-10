@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAttendanceSession } from '@/hooks/useAttendance';
-import { useAuth } from '@/hooks/useAuth';
+import { useHub } from '@/hubs/HubProvider';
 import { usePresentations } from '@/hooks/usePresentations';
 import { useNavigate, useParams } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
@@ -383,7 +383,7 @@ export default function CohortDetailPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const queryKey = ['cohort-detail', id];
-  const { isAdmin } = useAuth();
+  const isAdmin = useHub().hasRole('owner', 'admin');
 
   const [editOpen, setEditOpen] = useState(false);
   const [studentsOpen, setStudentsOpen] = useState(false);

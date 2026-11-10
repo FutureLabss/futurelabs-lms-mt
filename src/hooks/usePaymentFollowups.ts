@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { untypedRpc } from '@/lib/untypedRpc';
-import { useAuth } from '@/hooks/useAuth';
+import { useHub } from '@/hubs/HubProvider';
 
 export type FollowupKind = 'called' | 'whatsapp' | 'note' | 'promise' | 'written_off' | 'reopened';
 
@@ -38,7 +38,7 @@ export interface FollowupInput {
 }
 
 export function usePaymentFollowups() {
-  const { hubId } = useAuth();
+  const hubId = useHub().hub.id;
   const queryClient = useQueryClient();
   const { data = [], isLoading: loading, error } = useQuery({
     queryKey: ['payment-followups', hubId],

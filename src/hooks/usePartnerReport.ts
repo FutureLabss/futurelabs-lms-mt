@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
-import { useAuth } from '@/hooks/useAuth';
+import { useHub } from '@/hubs/HubProvider';
 import {
   computePartnerReport,
   PartnerReportInput,
@@ -54,7 +54,7 @@ async function inChunks<T>(ids: string[], fetch: (chunk: string[]) => PromiseLik
 // fetched from the start of the previous year so any quarter (and the one
 // before it, for the income-change column) can be computed without refetching.
 export function usePartnerReport(year: number, quarter: number) {
-  const { hubId } = useAuth();
+  const hubId = useHub().hub.id;
 
   const query = useQuery({
     queryKey: ['partner-report', hubId, year],

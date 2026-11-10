@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
-import { useAuth } from '@/hooks/useAuth';
+import { useHub } from '@/hubs/HubProvider';
 import { Navigate } from 'react-router-dom';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { Button } from '@/components/ui/button';
@@ -29,7 +29,7 @@ interface StaffRow {
 }
 
 export default function ManageAdminsPage() {
-  const { isSuperadmin, rolesReady } = useAuth();
+  const isOwner = useHub().hasRole('owner');
   const [admins, setAdmins] = useState<AdminRow[]>([]);
   const [staffUsers, setStaffUsers] = useState<StaffRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -81,13 +81,10 @@ export default function ManageAdminsPage() {
   };
 
   useEffect(() => {
-    if (isSuperadmin) { loadAdmins(); loadStaff(); }
-  }, [isSuperadmin]);
+    if (isOwner) { loadAdmins(); loadStaff(); }
+  }, [isOwner]);
 
-  // Wait for the async role fetch — redirecting on the initial false value
-  // bounced real superadmins off this page before roles resolved
-  if (!rolesReady) return null;
-  if (!isSuperadmin) return <Navigate to="/admin" replace />;
+  if (!isOwner) return <Navigate to="/admin" replace />;
 
   const handleInvite = async (e: React.FormEvent) => {
     e.preventDefault();

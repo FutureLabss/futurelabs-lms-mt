@@ -9,7 +9,7 @@ import { useAssignments } from '@/hooks/useAssignments';
 import { usePresentations } from '@/hooks/usePresentations';
 import { useSchedules } from '@/hooks/useSchedules';
 import { useSchedulePermissions } from '@/hooks/useSchedulePermissions';
-import { useAuth } from '@/hooks/useAuth';
+import { useHub } from '@/hubs/HubProvider';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
@@ -508,7 +508,7 @@ function ClassroomEditModal({ classroom, onSave }: { classroom: any; onSave: (pa
 export default function ClassroomDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { isSuperadmin } = useAuth();
+  const isOwner = useHub().hasRole('owner');
   const { classroom, loading, updateClassroom } = useClassroom(id!);
   const { cohorts, refetch: refetchCohorts } = useClassroomCohorts(id!);
   const { sessions, generateSession, closeSession, regenerateCode } = useAttendance(id!);
@@ -1030,13 +1030,13 @@ export default function ClassroomDetailPage() {
       ].filter(Boolean);
       return <span className="text-sm">{flags.length ? flags.join(', ') : 'View only'}</span>;
     }},
-    { key: 'actions', header: '', render: (r: any) => isSuperadmin ? (
+    { key: 'actions', header: '', render: (r: any) => isOwner ? (
       <div className="flex gap-2">
         <Button size="sm" variant="outline" onClick={() => openPermissions(r)}><Pencil className="h-3.5 w-3.5 mr-1" />Permissions</Button>
         <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" onClick={() => handleRevokeStaff(r.id)}><Ban className="h-3.5 w-3.5 mr-1" />Revoke</Button>
       </div>
     ) : null },
-  ], [handleRevokeStaff, openPermissions, isSuperadmin]);
+  ], [handleRevokeStaff, openPermissions, isOwner]);
 
   const studentColumns = useMemo(() => [
     { key: 'name', header: 'Student', render: (r: any) => r.full_name || <span className="text-muted-foreground text-sm">—</span> },

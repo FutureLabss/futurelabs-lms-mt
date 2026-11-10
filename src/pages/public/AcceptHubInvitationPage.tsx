@@ -2,6 +2,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
+import { hubUrl } from '@/hubs/resolveHub';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -31,19 +32,17 @@ export default function AcceptHubInvitationPage() {
   }, []);
 
   const loadInvitation = async () => {
-    const { data } = await supabase
-      .from('hub_invitations')
-      .select('*, hubs(name, slug)')
-      .eq('token', token!)
-      .maybeSingle();
+    // One invitation by its token (the table itself is not readable by the invitee)
+    const { data: rows } = await supabase.rpc('get_hub_invitation', { p_token: token! });
+    const data = (rows ?? [])[0];
 
     if (!data) { setError('Invitation not found or already used'); setStep('error'); return; }
     if (new Date(data.expires_at) < new Date()) { setError('This invitation has expired'); setStep('error'); return; }
-    if (data.accepted_at) { setError('This invitation has already been accepted'); setStep('error'); return; }
+    if (data.accepted) { setError('This invitation has already been accepted'); setStep('error'); return; }
 
     setInvitation(data);
     setEmail(data.email);
-    hubSlugRef.current = data.hubs?.slug ?? null;
+    hubSlugRef.current = data.hub_slug ?? null;
 
     // Check if user is already logged in
     const { data: { session } } = await supabase.auth.getSession();
@@ -85,11 +84,9 @@ export default function AcceptHubInvitationPage() {
     });
     if (error) { setError(error.message); setStep('error'); return; }
 
-    // Grant admin role in user_roles if not already present
-    await supabase.from('user_roles').upsert({ user_id: userId, role: 'admin' }, { onConflict: 'user_id,role' });
-
-    const destination = hubSlugRef.current ? `/${hubSlugRef.current}` : '/admin';
-    navigate(destination, { replace: true });
+    // The membership (with its role) is created by accept_hub_invitation; open the hub on its own host.
+    if (hubSlugRef.current) window.location.assign(hubUrl(hubSlugRef.current, '/'));
+    else navigate('/hubs', { replace: true });
   };
 
   const handleSetPassword = async () => {
@@ -132,7 +129,7 @@ export default function AcceptHubInvitationPage() {
           </h1>
           {invitation && (
             <p className="text-muted-foreground mt-1">
-              You've been invited to manage <strong>{invitation.hubs?.name}</strong>
+              You've been invited to manage <strong>{invitation.hub_name}</strong>
             </p>
           )}
         </div>
@@ -208,7 +205,7 @@ export default function AcceptHubInvitationPage() {
               <div>
                 <h2 className="font-semibold text-lg">You're in!</h2>
                 <p className="text-sm text-muted-foreground mt-1">
-                  Welcome to <strong>{invitation?.hubs?.name}</strong>. You now have admin access to this hub.
+                  Welcome to <strong>{invitation?.hub_name}</strong>. You now have admin access to this hub.
                 </p>
               </div>
               <Button className="w-full" onClick={() => navigate(hubSlugRef.current ? `/${hubSlugRef.current}` : '/admin')}>

@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { untypedRpc } from '@/lib/untypedRpc';
-import { useAuth } from '@/hooks/useAuth';
+import { useHub } from '@/hubs/HubProvider';
 import type { CSVContact } from '@/lib/csv';
 
 export interface EmailContact {
@@ -24,7 +24,7 @@ export interface EmailSuppression {
 const table = (name: string) => supabase.from(name as never);
 
 export function useEmailContacts() {
-  const { hubId } = useAuth();
+  const hubId = useHub().hub.id;
   const queryClient = useQueryClient();
 
   const { data, isLoading: loading, error } = useQuery({

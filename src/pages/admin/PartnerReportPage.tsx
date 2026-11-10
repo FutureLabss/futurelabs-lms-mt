@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import * as XLSX from 'xlsx';
 import { toast } from 'sonner';
 import { AlertTriangle, ArrowLeft, Copy, Download, RotateCcw } from 'lucide-react';
-import { useAuth } from '@/hooks/useAuth';
+import { useHub } from '@/hubs/HubProvider';
 import { usePartnerReport } from '@/hooks/usePartnerReport';
 import { PartnerReportResult, TraineeRow, TrainingStatus } from '@/lib/partnerReport';
 import { PageHeader } from '@/components/shared/PageHeader';
@@ -181,7 +181,10 @@ function readOverrides(key: string): Record<string, string> {
 
 export default function PartnerReportPage() {
   const navigate = useNavigate();
-  const { isAdmin, isSuperadmin, hubId } = useAuth();
+  const { hub, hasRole } = useHub();
+  const hubId = hub.id;
+  const isAdmin = hasRole('owner', 'admin');
+  const isOwner = hasRole('owner');
   const now = new Date();
   const [year, setYear] = useState(now.getFullYear());
   const [quarter, setQuarter] = useState(Math.floor(now.getMonth() / 3) + 1);
@@ -216,7 +219,7 @@ export default function PartnerReportPage() {
     return rows.filter(t => t.status === statusFilter);
   }, [report, statusFilter]);
 
-  if (!isAdmin && !isSuperadmin) return <div>Access denied</div>;
+  if (!isAdmin && !isOwner) return <div>Access denied</div>;
 
   const rowValues = () => ['1', ...fields.map(f => toCell(f.kind, answer(f)))];
 

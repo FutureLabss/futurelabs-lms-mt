@@ -1,7 +1,8 @@
-import { NavLink, useNavigate } from 'react-router-dom';
+import { NavLink } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
-import { useEffect, useMemo, useState } from 'react';
-import { supabase } from '@/lib/supabase';
+import { useHub } from '@/hubs/HubProvider';
+import { hubUrl, rootUrl } from '@/hubs/resolveHub';
+import { useMemo } from 'react';
 import { untypedRpc } from '@/lib/untypedRpc';
 import {
   LayoutDashboard,
@@ -38,7 +39,6 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-import { toast } from 'sonner';
 import { ThemeToggle } from '@/components/shared/ThemeToggle';
 import { NotificationBell } from './NotificationBell';
 import { useQuery } from '@tanstack/react-query';
@@ -51,16 +51,6 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 
-// Routes hidden from demo users — contain unscoped or sensitive data
-const DEMO_HIDDEN_ROUTES = new Set([
-  '/admin/staff-invitations',
-  '/admin/organizations',
-  '/admin/custom-fields',
-  '/admin/notifications',
-  '/admin/bulk-email',
-  '/admin/reports',
-  '/admin/audit-logs',
-]);
 
 const adminNav = [
   { to: '/admin', icon: LayoutDashboard, label: 'Dashboard' },
@@ -123,62 +113,36 @@ interface AppSidebarProps {
   onNavigate?: () => void;
 }
 
-function HubSwitcher({ userId }: { userId: string }) {
-  const navigate = useNavigate();
-  const [hubs, setHubs] = useState<{ id: string; name: string; slug: string }[]>([]);
-  const [activeHubId, setActiveHubId] = useState<string | null>(null);
-  const [switching, setSwitching] = useState(false);
-
-  useEffect(() => {
-    let mounted = true;
-    Promise.all([
-      supabase.rpc('list_hubs' as any),
-      supabase.rpc('get_my_hub_context' as any).maybeSingle(),
-    ]).then(([hubsRes, ctxRes]) => {
-      if (!mounted) return;
-      if (hubsRes.data) setHubs(hubsRes.data as { id: string; name: string; slug: string }[]);
-      if (ctxRes.data) setActiveHubId((ctxRes.data as any).hub_id);
-    });
-    return () => { mounted = false; };
-  }, [userId]);
-
-  const switchHub = async (hub: { id: string; slug: string }) => {
-    if (hub.id === activeHubId || switching) return;
-    setSwitching(true);
-    const { error } = await supabase.rpc('switch_hub_context' as any, { p_hub_id: hub.id });
-    if (error) { toast.error(`Hub switch failed: ${error.message}`); setSwitching(false); return; }
-    navigate(`/${hub.slug}`, { replace: true });
-    window.location.reload();
-  };
-
-  const activeHub = hubs.find(h => h.id === activeHubId);
-
+// Every hub the signed-in person can open; each opens on its own host.
+function HubSwitcher() {
+  const { hub, myHubs } = useHub();
   return (
     <div className="px-3 pb-2">
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <button className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium bg-sidebar-accent/50 hover:bg-sidebar-accent transition-colors text-left">
             <Building2 className="h-3.5 w-3.5 text-sidebar-foreground/60 flex-shrink-0" />
-            <span className="flex-1 truncate text-sidebar-foreground/80">
-              {switching ? 'Switching…' : (activeHub?.name ?? 'Select hub')}
-            </span>
+            <span className="flex-1 truncate text-sidebar-foreground/80">{hub.name}</span>
             <ChevronsUpDown className="h-3 w-3 text-sidebar-foreground/40 flex-shrink-0" />
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent side="right" align="end" className="w-52">
-          <DropdownMenuLabel className="text-xs text-muted-foreground">Switch hub context</DropdownMenuLabel>
+          <DropdownMenuLabel className="text-xs text-muted-foreground">Open another hub</DropdownMenuLabel>
           <DropdownMenuSeparator />
-          {hubs.map(hub => (
+          {myHubs.map(h => (
             <DropdownMenuItem
-              key={hub.id}
-              onClick={() => switchHub(hub)}
+              key={h.id}
+              onClick={() => { if (h.id !== hub.id) window.location.assign(hubUrl(h.slug, '/')); }}
               className="flex items-center gap-2 cursor-pointer"
             >
-              {hub.id === activeHubId && <Check className="h-3.5 w-3.5 text-primary flex-shrink-0" />}
-              {hub.id !== activeHubId && <span className="w-3.5" />}
-              <span className="truncate">{hub.name}</span>
+              {h.id === hub.id ? <Check className="h-3.5 w-3.5 text-primary flex-shrink-0" /> : <span className="w-3.5" />}
+              <span className="truncate">{h.name}</span>
             </DropdownMenuItem>
           ))}
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onClick={() => window.location.assign(rootUrl('/hubs'))} className="cursor-pointer">
+            All hubs
+          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
@@ -186,37 +150,40 @@ function HubSwitcher({ userId }: { userId: string }) {
 }
 
 export function AppSidebar({ variant = 'desktop', onNavigate }: AppSidebarProps) {
-  const { isAdmin, isOrganization, isStaff, isMarketing, isSuperadmin: isSA, isDemo, signOut, user } = useAuth();
-
-  const isSuperadmin = isSA || user?.email?.toLowerCase() === 'manassehudim@gmail.com';
+  const { signOut, user } = useAuth();
+  const { hub, myHubs, settings, hasRole, isPlatformAdmin } = useHub();
+  const isOwner = hasRole('owner');                 // old superadmin powers, in this hub
+  const isAdmin = hasRole('owner', 'admin');
+  const isMarketing = hasRole('marketing');
+  const isOrganization = hasRole('sponsor');
+  const isStaff = hasRole('staff') && !isAdmin;
+  const brandName = settings.branding?.name || hub.name;
   const { data: canViewActivity = false } = useQuery({
-    queryKey: ['can-view-activity-report', user?.id],
+    queryKey: ['can-view-activity-report', hub.id, user?.id],
     queryFn: async () => {
       const { data } = await untypedRpc('can_view_activity_report');
       return Boolean(data);
     },
-    enabled: Boolean(user) && isAdmin && !isDemo,
+    enabled: Boolean(user) && isAdmin,
     staleTime: 5 * 60_000,
   });
   const nav = useMemo(() => {
-    const rawBaseNav = isAdmin ? adminNav : isMarketing ? marketingNav : isOrganization ? orgNav : isStaff ? staffNav : studentNav;
-    const baseNav = isDemo ? rawBaseNav.filter(item => !DEMO_HIDDEN_ROUTES.has(item.to)) : rawBaseNav;
+    const baseNav = isAdmin ? adminNav : isMarketing ? marketingNav : isOrganization ? orgNav : isStaff ? staffNav : studentNav;
     const adminExtras = isAdmin
       ? [
-          ...(isSuperadmin || canViewActivity ? [{ to: '/admin/activity', icon: Activity, label: 'Activity Report' }] : []),
+          ...(isOwner || canViewActivity ? [{ to: '/admin/activity', icon: Activity, label: 'Activity Report' }] : []),
           { to: '/admin/invoice-approvals', icon: ClipboardCheck, label: 'Invoice Approvals' },
-          { to: '/admin/staff-invoices', icon: Inbox, label: isSuperadmin ? 'Staff Invoices' : 'My Invoices' },
-          ...(isSuperadmin
+          { to: '/admin/staff-invoices', icon: Inbox, label: isOwner ? 'Staff Invoices' : 'My Invoices' },
+          ...(isOwner
             ? [
                 { to: '/admin/payroll', icon: Banknote, label: 'Payroll' },
                 { to: '/admin/manage-admins', icon: ShieldCheck, label: 'Manage Admins' },
-                { to: '/admin/hubs', icon: Building2, label: 'Hub Management' },
               ]
             : []),
         ]
       : [];
     return [...baseNav, ...adminExtras];
-  }, [isAdmin, isOrganization, isStaff, isMarketing, isSuperadmin, isDemo, canViewActivity]);
+  }, [isAdmin, isOrganization, isStaff, isMarketing, isOwner, canViewActivity]);
 
   const containerClass =
     variant === 'mobile'
@@ -229,9 +196,7 @@ export function AppSidebar({ variant = 'desktop', onNavigate }: AppSidebarProps)
     <Wrapper className={containerClass}>
       <div className="px-6 py-6 border-b border-sidebar-border">
         <div className="flex items-center justify-between gap-2">
-          <h1 className="font-heading text-xl font-bold tracking-tight">
-            <span className="text-sidebar-primary">Future</span>Labs
-          </h1>
+          <h1 className="font-heading text-xl font-bold tracking-tight truncate">{brandName}</h1>
           {variant === 'desktop' && <NotificationBell className="-mr-2 text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground" />}
         </div>
         <p className="text-xs text-sidebar-foreground/60 mt-1">
@@ -261,10 +226,15 @@ export function AppSidebar({ variant = 'desktop', onNavigate }: AppSidebarProps)
         ))}
       </nav>
 
-      {isSuperadmin && user && (
+      {(myHubs.length > 1 || isPlatformAdmin) && (
         <div className="border-t border-sidebar-border pt-2">
-          <p className="px-6 py-1.5 text-[10px] font-semibold uppercase tracking-widest text-sidebar-foreground/40">Hub Context</p>
-          <HubSwitcher userId={user.id} />
+          <p className="px-6 py-1.5 text-[10px] font-semibold uppercase tracking-widest text-sidebar-foreground/40">Hub</p>
+          <HubSwitcher />
+          {isPlatformAdmin && (
+            <a href={rootUrl('/platform/hubs')} className="mx-3 mb-2 flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium text-sidebar-foreground/70 hover:bg-sidebar-accent">
+              <Building2 className="h-3.5 w-3.5" /> Hub Management
+            </a>
+          )}
         </div>
       )}
 

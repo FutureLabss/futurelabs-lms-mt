@@ -14,7 +14,7 @@ import {
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { useAuth } from '@/hooks/useAuth';
+import { useHub } from '@/hubs/HubProvider';
 
 interface Installment {
   id: string;
@@ -32,7 +32,9 @@ export default function InvoiceDetailPage() {
   const [deleting, setDeleting] = useState(false);
   const [payTarget, setPayTarget] = useState<Installment | null>(null);
   const [payDate, setPayDate] = useState(new Date().toISOString().slice(0, 10));
-  const { isAdmin, isSuperadmin } = useAuth();
+  const { hasRole } = useHub();
+  const isAdmin = hasRole('owner', 'admin');
+  const isOwner = hasRole('owner');
 
   const { data, isLoading: loading } = useQuery({
     queryKey: ['invoice', id],
@@ -56,7 +58,7 @@ export default function InvoiceDetailPage() {
     if (!id) return;
     setDeleting(true);
     try {
-      if (isSuperadmin) {
+      if (isOwner) {
         const { error } = await supabase.rpc('admin_delete_invoice' as any, { p_invoice_id: id });
         if (error) throw error;
         toast.success('Invoice deleted');

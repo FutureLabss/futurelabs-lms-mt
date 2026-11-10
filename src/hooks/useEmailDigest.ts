@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { untypedRpc } from '@/lib/untypedRpc';
-import { useAuth } from '@/hooks/useAuth';
+import { useHub } from '@/hubs/HubProvider';
 import { nextDigestSlot } from '@/lib/digest';
 
 export interface DigestSettings {
@@ -48,7 +48,7 @@ export const DEFAULT_DIGEST_SETTINGS: DigestSettings = {
 const table = (name: string) => supabase.from(name as never);
 
 export function useEmailDigest() {
-  const { hubId } = useAuth();
+  const hubId = useHub().hub.id;
   const queryClient = useQueryClient();
 
   const { data, isLoading: loading, error } = useQuery({

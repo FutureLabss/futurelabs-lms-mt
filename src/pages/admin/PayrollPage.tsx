@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
-import { useAuth } from '@/hooks/useAuth';
+import { useHub } from '@/hubs/HubProvider';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { DataTable } from '@/components/shared/DataTable';
 import { Button } from '@/components/ui/button';
@@ -39,7 +39,7 @@ const monthOptions = () => {
 };
 
 export default function PayrollPage() {
-  const { hubId } = useAuth();
+  const hubId = useHub().hub.id;
   const [selectedMonth, setSelectedMonth] = useState(() => toMonthValue(new Date()));
   const queryClient = useQueryClient();
 

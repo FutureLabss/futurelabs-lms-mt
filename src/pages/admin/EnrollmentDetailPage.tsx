@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
-import { useAuth } from '@/hooks/useAuth';
+import { useHub } from '@/hubs/HubProvider';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { CustomFieldsForm } from '@/components/enrollment/CustomFieldsForm';
@@ -28,7 +28,8 @@ export default function EnrollmentDetailPage() {
   const { id } = useParams<{ id: string }>();
   const certificates = useCertificates(id ? [id] : []);
   const navigate = useNavigate();
-  const { isSuperadmin } = useAuth();
+  const { hasRole, isPlatformAdmin } = useHub();
+  const isOwner = hasRole('owner');
   const queryClient = useQueryClient();
   const [verifying, setVerifying] = useState(false);
   const [showEvidence, setShowEvidence] = useState(false);
@@ -364,12 +365,12 @@ export default function EnrollmentDetailPage() {
                 <Pencil className="h-4 w-4 mr-2" /> Program Reporting
               </Button>
             )}
-            {isSuperadmin && (
+            {isOwner && (
               <Button variant="outline" onClick={openEdit}>
                 <Pencil className="h-4 w-4 mr-2" /> Edit Student
               </Button>
             )}
-            {isSuperadmin && enrollment?.user_id && (
+            {isPlatformAdmin && enrollment?.user_id && (
               <Button variant="outline" onClick={handlePreview} disabled={previewing}>
                 <Eye className="h-4 w-4 mr-2" />
                 {previewing ? 'Generating...' : 'Preview as Student'}

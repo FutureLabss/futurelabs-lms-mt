@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/hooks/useAuth';
+import { useHub } from '@/hubs/HubProvider';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -29,7 +30,10 @@ const PLAN_COLOURS: Record<string, string> = {
 };
 
 export default function HubsPage() {
-  const { user, isSuperadmin, rolesReady, session } = useAuth();
+  const { user, session } = useAuth();
+  // Platform admins only: the route is wrapped in RequirePlatformAdmin (src/hubs/routes.tsx). Reworked in step 14.
+  const isSuperadmin = true;
+  const rolesReady = true;
   const queryClient = useQueryClient();
   const [createOpen, setCreateOpen] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);

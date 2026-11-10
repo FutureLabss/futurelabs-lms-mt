@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/hooks/useAuth';
+import { useHub } from '@/hubs/HubProvider';
 import { usePresentationRoster } from '@/hooks/usePresentations';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { Button } from '@/components/ui/button';
@@ -96,7 +97,8 @@ function RosterList({ presentationId, cohortId, canGrade, maxScore }: { presenta
 export default function PresentationDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { user, isAdmin } = useAuth();
+  const { user } = useAuth();
+  const isAdmin = useHub().hasRole('owner', 'admin');
 
   const { data: pageData, isLoading: loading } = useQuery({
     queryKey: ['presentation-detail', id, user?.id, isAdmin],

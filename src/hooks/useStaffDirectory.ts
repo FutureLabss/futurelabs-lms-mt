@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
-import { useAuth } from '@/hooks/useAuth';
+import { useHub } from '@/hubs/HubProvider';
 
 export interface StaffMember {
   id: string;
@@ -11,7 +11,7 @@ export interface StaffMember {
 
 // Active staff with their email, for choosing exactly who receives an email.
 export function useStaffDirectory() {
-  const { hubId } = useAuth();
+  const hubId = useHub().hub.id;
   const { data = [], isLoading: loading, error, refetch } = useQuery({
     queryKey: ['staff-directory', hubId],
     queryFn: async () => {

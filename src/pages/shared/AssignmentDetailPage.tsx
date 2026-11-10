@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/hooks/useAuth';
+import { useHub } from '@/hubs/HubProvider';
 import { useSubmissions } from '@/hooks/useAssignments';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { Button } from '@/components/ui/button';
@@ -120,7 +121,10 @@ function SubmissionList({ assignmentId, canGrade, maxScore }: { assignmentId: st
 export default function AssignmentDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { user, isAdmin, isStaff } = useAuth();
+  const { user } = useAuth();
+  const { hasRole } = useHub();
+  const isAdmin = hasRole('owner', 'admin');
+  const isStaff = hasRole('staff') && !isAdmin;
 
   const { data, isLoading: loading } = useQuery({
     queryKey: ['assignment-detail', id, user?.id, isAdmin],

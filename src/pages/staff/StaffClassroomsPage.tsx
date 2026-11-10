@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { useStaffClassrooms, useClassrooms } from '@/hooks/useClassroom';
-import { useAuth } from '@/hooks/useAuth';
+import { useHub } from '@/hubs/HubProvider';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { CalendarSyncButton } from '@/components/shared/CalendarSync';
 import { Badge } from '@/components/ui/badge';
@@ -9,7 +9,7 @@ import { BookOpen, Users, ArrowRight, Loader2 } from 'lucide-react';
 
 export default function StaffClassroomsPage() {
   const navigate = useNavigate();
-  const { isHubManager } = useAuth();
+  const isHubManager = useHub().hasRole('manager');
 
   const staffResult = useStaffClassrooms();
   const managerResult = useClassrooms();

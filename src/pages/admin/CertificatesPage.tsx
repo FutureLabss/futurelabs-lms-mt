@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useAuth } from '@/hooks/useAuth';
+import { useHub } from '@/hubs/HubProvider';
 import { useCertificateRequests, type CertificateRequest, type RequestStatus } from '@/hooks/useCertificateRequests';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { DataTable } from '@/components/shared/DataTable';
@@ -24,7 +24,7 @@ const STATUS_COLOURS: Record<string, string> = {
 const money = (n: number) => `₦${Number(n).toLocaleString('en-NG', { maximumFractionDigits: 0 })}`;
 
 export default function CertificatesPage() {
-  const { isSuperadmin } = useAuth();
+  const isOwner = useHub().hasRole('owner');   // the old CEO
   const [tab, setTab] = useState<RequestStatus | 'all'>('pending');
   const { data, loading, approve, decline, cancel } = useCertificateRequests(tab);
   const [deciding, setDeciding] = useState<{ request: CertificateRequest; approve: boolean } | null>(null);
@@ -57,8 +57,8 @@ export default function CertificatesPage() {
       <div className="flex flex-wrap justify-end gap-2">
         {r.status === 'pending' && r.can_approve && (
           <>
-            <Button size="sm" disabled={Number(r.outstanding) > 0 && !isSuperadmin}
-              title={Number(r.outstanding) > 0 && !isSuperadmin ? 'Fees outstanding: only the CEO can approve' : undefined}
+            <Button size="sm" disabled={Number(r.outstanding) > 0 && !isOwner}
+              title={Number(r.outstanding) > 0 && !isOwner ? 'Fees outstanding: only the CEO can approve' : undefined}
               onClick={() => setDeciding({ request: r, approve: true })}>Approve</Button>
             <Button size="sm" variant="outline" onClick={() => setDeciding({ request: r, approve: false })}>Decline</Button>
           </>
@@ -69,7 +69,7 @@ export default function CertificatesPage() {
         {r.code && <Button asChild size="sm" variant="outline"><Link to={`/certificate/${r.code}`} target="_blank">View</Link></Button>}
       </div>
     ) },
-  ], [isSuperadmin, cancel]);
+  ], [isOwner, cancel]);
 
   return (
     <div>
@@ -91,7 +91,7 @@ export default function CertificatesPage() {
         <DecisionDialog
           request={deciding.request}
           approve={deciding.approve}
-          isCeo={isSuperadmin}
+          isCeo={isOwner}
           onClose={() => setDeciding(null)}
           onApprove={approve}
           onDecline={decline}

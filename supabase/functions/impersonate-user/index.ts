@@ -1,67 +1,47 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
-
-const SUPERADMIN_EMAIL = "manassehudim@gmail.com";
+// "Preview as student": a one-time sign-in link for a member of the current hub.
+// Platform admins only (was a hard-coded superadmin email); the target must
+// belong to the hub named in x-hub-id, and the link lands on that hub's host.
+import { requireHub, errorResponse, HttpError } from '../_shared/hub.ts';
+import { corsHeaders, preflight } from '../_shared/cors.ts';
+import { hubUrl } from '../_shared/urls.ts';
 
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+  if (req.method === 'OPTIONS') return preflight(req);
+  const cors = corsHeaders(req);
 
   try {
-    const authHeader = req.headers.get("Authorization");
-    if (!authHeader) return json({ error: "Missing authorization" }, 401);
-
-    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
-
-    // Only superadmin may impersonate
-    const userClient = createClient(supabaseUrl, anonKey, {
-      global: { headers: { Authorization: authHeader } },
-    });
-    const { data: userData, error: userErr } = await userClient.auth.getUser();
-    if (userErr || !userData.user) return json({ error: "Unauthorized" }, 401);
-    if (userData.user.email?.toLowerCase() !== SUPERADMIN_EMAIL) {
-      return json({ error: "Only the superadmin can impersonate users" }, 403);
-    }
+    const ctx = await requireHub(req);
+    if (!ctx.isPlatformAdmin) throw new HttpError(403, 'Only a platform admin can preview as another user');
 
     const { user_id } = await req.json();
-    if (!user_id || typeof user_id !== "string") {
-      return json({ error: "user_id required" }, 400);
-    }
+    if (!user_id || typeof user_id !== 'string') throw new HttpError(400, 'user_id required');
 
-    const admin = createClient(supabaseUrl, serviceKey);
+    const { data: member } = await ctx.admin
+      .from('hub_memberships').select('user_id')
+      .eq('hub_id', ctx.hubId).eq('user_id', user_id).eq('status', 'active')
+      .limit(1).maybeSingle();
+    if (!member) throw new HttpError(404, 'That person is not a member of this hub');
 
-    // Look up the target user's email (needed for generateLink)
-    const { data: targetUser, error: lookupErr } = await admin.auth.admin.getUserById(user_id);
-    if (lookupErr || !targetUser.user) return json({ error: "User not found" }, 404);
+    const { data: hub } = await ctx.admin.from('hubs').select('slug').eq('id', ctx.hubId).single();
+    const { data: target, error: lookupErr } = await ctx.admin.auth.admin.getUserById(user_id);
+    if (lookupErr || !target.user?.email) throw new HttpError(404, 'User not found');
 
-    const email = targetUser.user.email;
-    if (!email) return json({ error: "Target user has no email" }, 400);
+    const { data: link, error: linkErr } = await ctx.admin.auth.admin.generateLink({
+      type: 'magiclink',
+      email: target.user.email,
+      options: { redirectTo: hubUrl(hub!.slug, '/student') },
+    });
+    if (linkErr || !link) throw new HttpError(500, linkErr?.message ?? 'Failed to generate link');
 
-    // Generate a magic link that signs in as this user and lands on /student
-    const FRONTEND_URL = Deno.env.get("FRONTEND_URL") || "https://admin.futurelabs.ng";
-    const { data: linkData, error: linkErr } = await admin.auth.admin.generateLink({
-      type: "magiclink",
-      email,
-      options: { redirectTo: `${FRONTEND_URL}/student` },
+    await ctx.admin.from('audit_logs').insert({
+      hub_id: ctx.hubId, user_id: ctx.userId, action: 'impersonate_user', entity_type: 'user', entity_id: user_id,
+      details: { target_email: target.user.email },
     });
 
-    if (linkErr || !linkData) return json({ error: linkErr?.message ?? "Failed to generate link" }, 500);
-
-    return json({ action_link: linkData.properties.action_link });
+    return new Response(JSON.stringify({ action_link: link.properties.action_link }), {
+      headers: { ...cors, 'Content-Type': 'application/json' },
+    });
   } catch (e) {
-    console.error(e);
-    return json({ error: (e as Error).message }, 500);
+    return errorResponse(e, cors);
   }
 });
-
-function json(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
-  });
-}
