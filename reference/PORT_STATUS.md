@@ -47,7 +47,7 @@ Migration numbers are the planned files under `supabase/migrations/20261110000NN
 | modules | modules | 0007 classrooms_content | tested | see curricula |
 | units | units | 0007 classrooms_content | tested | see curricula |
 | lessons | lessons | 0007 classrooms_content | tested | see curricula |
-| lesson_materials | — | — | todo → dropped? | **Proposed drop, needs OK:** its only FKs point at the dropped v1 tables (`old_lessons`, `curriculum_lessons`); new lessons carry `resources`/`video_url`/`external_link`. Not in 0007 |
+| lesson_materials | — | — | dropped | Attached only to the dropped v1 lesson tables (`old_lessons`, `curriculum_lessons`); new lessons carry `resources`/`video_url`/`external_link` (owner's decision, 2026-11-10) |
 | schedules | schedules | 0007 classrooms_content | tested | Write policy = the `can_set_schedule` rule as flat helper sets; hub admins read only (CLAUDE.md) |
 | curriculums | — | — | dropped | Legacy v1 hierarchy, replaced by curricula → … → lessons (owner's decision, 2026-11-09). `clone_curriculum_to_cohort` is dropped with them (works only on these tables; its one caller, `CurriculumBuilder.tsx`, is not used anywhere and goes in the app step). `generate_attendance_session` is ported without its one `old_lessons` update |
 | curriculum_weeks | — | — | dropped | see curriculums |
@@ -95,21 +95,23 @@ Migration numbers are the planned files under `supabase/migrations/20261110000NN
 | activity_report_viewers | activity_report_viewers | 0012 activity_audit | tested | Report is the hub owner's (decision 1); the owner grants it to the hub's admins |
 | calendar_feed_tokens | calendar_feed_tokens | 0012 activity_audit | tested | One token per (hub, user); UIDs end @<hub slug>; times in the hub's zone; legacy cohort_schedules branch dropped (table not in schema) |
 | audit_logs | audit_logs | 0012 activity_audit | tested | hub_id by trigger: request hub, else the logged entity's hub (scheduler / anonymous token pages) |
-| hub_invitations | hub_invitations | 0013 invitations | todo | Not in the work plan's list; slotted after module 8. Also finishes `handle_new_user` (admin-invite half) |
-| pending_admin_invites | pending_admin_invites | 0013 invitations | todo | |
-| staff_invitations | staff_invitations | 0013 invitations | todo | |
+| hub_invitations | hub_invitations | 0013 invitations | tested | Token unique per hub + plain index; read by token only via get_hub_invitation (old policy let anyone list all); only the invited person accepts; is_demo dropped (decision 2) |
+| pending_admin_invites | pending_admin_invites | 0013 invitations | tested | Per hub (old: global, superadmin); becomes an admin membership at sign-up |
+| staff_invitations | staff_invitations | 0013 invitations | tested | Child of classrooms; read by token via get_staff_invitation; accepting grants staff membership in that hub |
 | _rls_policy_backup_classroom | — | — | dropped | Backup of old classroom policies, not app data (owner's decision, 2026-11-09) |
 | project_tracker_access | — | — | dropped | Project Tracker SSO removed (owner's decision, before this port) |
 | project_tracker_sso_codes | — | — | dropped | Same |
 
 Other baseline objects
 
+| Superseded functions | — | dropped | `switch_hub_context`, `get_my_hub_context`, `list_hubs`, `get_my_hub_id` (tenancy core: `get_my_hubs()` + hub host); `has_role`, `is_superadmin` (→ `has_hub_role`, `is_platform_admin`); per-row `*_hub_id` / `*_classroom_id` lookups (flat policies); Project Tracker functions |
+
 | Object | Where | Status | Notes |
 |---|---|---|---|
 | type app_role | — | dropped | Replaced by `hub_memberships.role` text check |
 | view enrollments_needing_duplicate_review | 0002 | ported | Grouped per hub; `security_invoker` |
 | storage policies (14) | storage migration (after 0013) | todo | Paths start `<hub_id>/`. Anonymous callers may only INSERT, and only under the id of an existing non-suspended hub; all reads go through `current_hub_id()` (owner chose the recommended option) |
-| trigger on auth.users (`handle_new_user`) | 0002 | ported (partial) | Not in the dump (auth schema); recreated. Invite half in 0013 |
+| trigger on auth.users (`handle_new_user`) | 0002, 0013 | tested | Not in the dump (auth schema); recreated. 0013 adds the pending-admin-invite half |
 
 ## Edge Functions
 
@@ -159,10 +161,11 @@ Other baseline objects
 11. Escalation ladder: `hub_settings.escalation_steps` (fixed steps) + new `hub_settings.escalation_repeat_days` (every N days after the last step; null = no repeat). Adds one column to the tenancy-core `hub_settings` (migration 0009).
 12. New hubs default to the current ladder `{1,3,7,10,14,21,30,37,44,51,60}` + 14 (so the existing hub keeps it exactly).
 13. Pause thresholds stay fixed for every hub: warning from day 7, pause at 30+ days overdue and 7+ days after a day-7+ warning, guardian WhatsApp from day 30, nothing automated after day 90.
+14. `lesson_materials`: **dropped** with the v1 curriculum tables (2026-11-10).
 
 ## Open questions
 
-1. **`lesson_materials`**: drop with the v1 curriculum tables? (see the table row)
+(none)
 
 ## Follow-ups (scheduled, not blocking)
 
@@ -188,3 +191,5 @@ Other baseline objects
 - Attendance codes and dropout tokens are unique per hub now; old values were globally unique, so they load as-is.
 - Calendar event UIDs are now `<kind>-<id>@<hub slug>`. Give the existing hub the slug `futurelabs` so its subscribers' event UIDs stay identical.
 - Calendar tokens: old tokens were one per user; load each into the hub of that user's membership (old `hub_members.hub_id`).
+- Old `hub_invitations.hub_role = 'member'` carried no role: map pending ones to the role the inviter meant (likely `staff`) or drop them; old `is_demo` invitations are dropped with the demo rule.
+- Old `pending_admin_invites` had no hub: load each into the inviter's hub (`invited_by` → old `hub_members.hub_id`).
