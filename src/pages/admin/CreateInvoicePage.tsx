@@ -9,6 +9,8 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { formatMoney, currencySymbol } from '@/lib/hubFormat';
+import { useHubSettings } from '@/hubs/HubProvider';
 
 interface Installment {
   amount: string;
@@ -20,6 +22,8 @@ const INSTALLMENT_OPTIONS = [2, 3, 4, 6, 12];
 export default function CreateInvoicePage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const hubSettings = useHubSettings();
+  const hubCurrency = hubSettings.currency;
   // Set when invoicing an enrollment that already exists (e.g. a converted CRM lead) —
   // inserting a fresh enrollment would hit uq_enrollments_email_program_active or duplicate the student.
   const existingEnrollmentId = searchParams.get('enrollment');
@@ -36,7 +40,7 @@ export default function CreateInvoicePage() {
     cohort_id: '',
     organization_id: '',
     total_amount: '',
-    currency: 'NGN',
+    currency: hubCurrency,
     payment_plan_type: 'single' as 'single' | 'installment',
   });
 
@@ -145,7 +149,7 @@ export default function CreateInvoicePage() {
       if (form.payment_plan_type === 'installment') {
         const installmentTotal = installments.reduce((s, inst) => s + parseFloat(inst.amount || '0'), 0);
         if (Math.abs(installmentTotal - totalAmount) > 0.01) {
-          throw new Error(`Installments total (₦${installmentTotal}) doesn't match invoice total (₦${totalAmount})`);
+          throw new Error(`Installments total (${formatMoney(installmentTotal, { decimals: true })}) doesn't match invoice total (${formatMoney(totalAmount, { decimals: true })})`);
         }
       }
 
@@ -357,8 +361,9 @@ export default function CreateInvoicePage() {
               <Select value={form.currency} onValueChange={v => setForm({ ...form, currency: v })}>
                 <SelectTrigger className="mt-1.5"><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="NGN">NGN (₦)</SelectItem>
-                  <SelectItem value="USD">USD ($)</SelectItem>
+                  {[...new Set([hubCurrency, 'USD'])].map(c => (
+                    <SelectItem key={c} value={c}>{c} ({currencySymbol({ ...hubSettings, currency: c })})</SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>

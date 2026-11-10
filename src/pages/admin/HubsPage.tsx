@@ -16,6 +16,8 @@ import {
   Building2, Plus, Mail, Globe, Users, CheckCircle, Clock, XCircle, Loader2,
   Copy, ExternalLink,
 } from 'lucide-react';
+import { hubLocale } from '@/lib/hubFormat';
+import { rootDomain } from '@/hubs/resolveHub';
 
 const STATUS_COLOURS: Record<string, string> = {
   active:    'bg-success/15 text-success border-success/30',
@@ -191,7 +193,7 @@ export default function HubsPage() {
                 <div className="flex-1 min-w-0">
                   <h3 className="font-semibold text-base truncate">{hub.name}</h3>
                   <p className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
-                    <Globe className="h-3 w-3" />{hub.slug}.futurelabs.ng
+                    <Globe className="h-3 w-3" />{hub.slug}.{rootDomain()}
                   </p>
                 </div>
                 <div className="flex flex-col gap-1.5 items-end">
@@ -205,7 +207,7 @@ export default function HubsPage() {
                 </p>
               )}
               <p className="text-xs text-muted-foreground mb-4">
-                Created {new Date(hub.created_at).toLocaleDateString('en-NG')}
+                Created {new Date(hub.created_at).toLocaleDateString(hubLocale())}
               </p>
               <Button size="sm" variant="outline" className="w-full" onClick={() => openInvite(hub)}>
                 <Mail className="h-3.5 w-3.5 mr-1.5" />Invite Admin
@@ -229,7 +231,7 @@ export default function HubsPage() {
                   <p className="text-xs text-muted-foreground">
                     {inv.hubs?.name} · {inv.hub_role} ·{' '}
                     {new Date(inv.expires_at) > new Date()
-                      ? `Expires ${new Date(inv.expires_at).toLocaleDateString('en-NG')}`
+                      ? `Expires ${new Date(inv.expires_at).toLocaleDateString(hubLocale())}`
                       : <span className="text-destructive">Expired</span>
                     }
                   </p>

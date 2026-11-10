@@ -18,6 +18,7 @@ import { toast } from 'sonner';
 import { StatCard } from '@/components/shared/StatCard';
 import { Wallet, Users } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { formatMoney, hubLocale, currencySymbol } from '@/lib/hubFormat';
 
 const toMonthValue = (d: Date) => {
   const y = d.getFullYear();
@@ -32,7 +33,7 @@ const monthOptions = () => {
     const dt = new Date(d.getFullYear(), d.getMonth() - i, 1);
     out.push({
       value: toMonthValue(dt),
-      label: dt.toLocaleDateString('en-NG', { month: 'long', year: 'numeric' }),
+      label: dt.toLocaleDateString(hubLocale(), { month: 'long', year: 'numeric' }),
     });
   }
   return out;
@@ -193,7 +194,7 @@ export default function PayrollPage() {
     fetchAll();
   }, []);
 
-  const formatCurrency = (val: number) => `₦${val.toLocaleString('en-NG')}`;
+  const formatCurrency = (val: number) => `${formatMoney(val)}`;
   const monthTotal = runs.reduce((s, r) => s + Number(r.amount), 0);
   const monthPaid = runs.filter(r => r.status === 'paid').reduce((s, r) => s + Number(r.amount), 0);
 
@@ -208,7 +209,7 @@ export default function PayrollPage() {
     { key: 'status', header: 'Status', render: (r: any) => (
       <Badge variant={r.status === 'paid' ? 'default' : 'secondary'} className="capitalize">{r.status}</Badge>
     )},
-    { key: 'paid_at', header: 'Paid On', render: (r: any) => r.paid_at ? new Date(r.paid_at).toLocaleDateString('en-NG') : '—' },
+    { key: 'paid_at', header: 'Paid On', render: (r: any) => r.paid_at ? new Date(r.paid_at).toLocaleDateString(hubLocale()) : '—' },
     { key: 'notes', header: 'Notes', render: (r: any) => r.notes || '—' },
     { key: 'actions', header: '', render: (r: any) => (
       <div className="flex gap-1 justify-end">
@@ -294,7 +295,7 @@ export default function PayrollPage() {
                     </Select>
                   </div>
                   <div>
-                    <Label>Amount (₦) *</Label>
+                    <Label>Amount ({currencySymbol()}) *</Label>
                     <Input type="number" step="0.01" value={runForm.amount} onChange={e => setRunForm({ ...runForm, amount: e.target.value })} className="mt-1.5" />
                     <p className="text-xs text-muted-foreground mt-1">Defaults to base salary; override for this month if needed.</p>
                   </div>
@@ -343,7 +344,7 @@ export default function PayrollPage() {
                     <Input value={staffForm.role_title} onChange={e => setStaffForm({ ...staffForm, role_title: e.target.value })} className="mt-1.5" />
                   </div>
                   <div>
-                    <Label>Base Salary (₦)</Label>
+                    <Label>Base Salary ({currencySymbol()})</Label>
                     <Input type="number" step="0.01" value={staffForm.base_salary} onChange={e => setStaffForm({ ...staffForm, base_salary: e.target.value })} className="mt-1.5" />
                   </div>
                   <div className="grid grid-cols-2 gap-3">

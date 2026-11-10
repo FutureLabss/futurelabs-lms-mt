@@ -11,6 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ArrowLeft, Plus, Trash2, Save } from 'lucide-react';
 import { toast } from 'sonner';
+import { formatMoney, currencySymbol } from '@/lib/hubFormat';
 
 type Inst = { id?: string; amount: string; due_date: string; status: 'pending' | 'paid'; paid_at?: string | null };
 
@@ -87,7 +88,7 @@ export default function EditInvoicePage() {
     if (!id) return;
     if (totalNum <= 0) { toast.error('Total must be greater than 0'); return; }
     if (mismatch) {
-      if (!confirm(`Installments sum (₦${installmentSum.toLocaleString()}) doesn't match total (₦${totalNum.toLocaleString()}). Save anyway?`)) return;
+      if (!confirm(`Installments sum (${formatMoney(installmentSum)}) doesn't match total (${formatMoney(totalNum)}). Save anyway?`)) return;
     }
     setSaving(true);
     try {
@@ -146,7 +147,7 @@ export default function EditInvoicePage() {
         <CardHeader><CardTitle>Total</CardTitle></CardHeader>
         <CardContent>
           <div className="max-w-xs">
-            <Label>Total amount (₦)</Label>
+            <Label>Total amount ({currencySymbol()})</Label>
             <Input type="number" value={total} onChange={e => setTotal(e.target.value)} className="mt-1.5" />
           </div>
         </CardContent>
@@ -203,7 +204,7 @@ export default function EditInvoicePage() {
               ))}
               <div className={`text-sm flex justify-between p-3 rounded-lg ${mismatch ? 'bg-destructive/10 text-destructive' : 'bg-accent/10 text-accent-foreground'}`}>
                 <span>Installments sum</span>
-                <span className="font-semibold">₦{installmentSum.toLocaleString('en-NG')} {mismatch && `(off by ₦${Math.abs(totalNum - installmentSum).toLocaleString('en-NG')})`}</span>
+                <span className="font-semibold">{formatMoney(installmentSum)} {mismatch && `(off by ${formatMoney(Math.abs(totalNum - installmentSum))})`}</span>
               </div>
             </div>
           )}

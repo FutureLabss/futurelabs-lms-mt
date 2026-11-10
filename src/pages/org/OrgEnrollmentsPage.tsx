@@ -6,8 +6,9 @@ import { StatusBadge } from '@/components/shared/StatusBadge';
 import { Button } from '@/components/ui/button';
 import { Download } from 'lucide-react';
 import { toast } from 'sonner';
+import { formatMoney } from '@/lib/hubFormat';
 
-const formatCurrency = (val: number) => `₦${val.toLocaleString('en-NG')}`;
+const formatCurrency = (val: number) => `${formatMoney(val)}`;
 
 export default function OrgEnrollmentsPage() {
   const { enrollments, loading } = useOrgEnrollments();

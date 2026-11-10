@@ -2,13 +2,15 @@
 // host (resolveHub). On a hub host, links are plain paths (/admin, /student/...);
 // moving to another hub or the root domain is window.location.assign(hubUrl|rootUrl).
 // There is never a /:hubSlug path prefix.
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { Navigate, Outlet, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/lib/supabase';
 import { HubProvider, useHub, type HubRole } from '@/hubs/HubProvider';
 import { hubUrl, resolveHub, rootUrl } from '@/hubs/resolveHub';
+import { usePublicHub } from '@/hubs/usePublicHub';
+import { activeFormat, setActiveFormat } from '@/lib/hubFormat';
 
 // --- public / root pages ------------------------------------------------------
 const LoginPage = lazy(() => import('@/pages/auth/LoginPage'));
@@ -94,9 +96,19 @@ export const PageSpinner = () => (
 
 export function AppRoutes() {
   const host = resolveHub();
-  if (host.kind === 'hub') return <HubRoutes />;
+  if (host.kind === 'hub') return <HubFormatFromHost><HubRoutes /></HubFormatFromHost>;
   if (host.kind === 'root') return <RootRoutes />;
   return <UnknownHost />;
+}
+
+// Public pages on a hub host (enrol, certificate, reconnect…) format money and
+// dates in that hub's currency/locale before anyone signs in; HubProvider then
+// replaces this with the full settings.
+function HubFormatFromHost({ children }: { children: ReactNode }) {
+  const { hub, loading } = usePublicHub();
+  if (loading) return <PageSpinner />;
+  if (hub && !activeFormat()) setActiveFormat(hub);
+  return <>{children}</>;
 }
 
 function UnknownHost() {

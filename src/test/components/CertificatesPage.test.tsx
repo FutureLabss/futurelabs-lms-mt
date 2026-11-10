@@ -15,7 +15,9 @@ const row = (over: Record<string, unknown>) => ({
 });
 let rows = [row({}), row({ id: 'r2', enrollment_id: 'e2', student_name: 'Bayo Owing', outstanding: 50000 })];
 
-vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ isSuperadmin }) }));
+vi.mock('@/hubs/HubProvider', () => ({
+  useHub: () => ({ hasRole: (...r: string[]) => (isSuperadmin ? r.includes('owner') || r.includes('admin') : r.includes('admin')) }),
+}));
 vi.mock('@/hooks/useCertificateRequests', () => ({
   useCertificateRequests: () => ({ data: rows, loading: false, approve, decline, cancel: vi.fn() }),
 }));

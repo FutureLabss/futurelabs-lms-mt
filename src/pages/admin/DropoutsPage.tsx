@@ -13,6 +13,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { MessageCircle, Phone } from 'lucide-react';
 import { toast } from 'sonner';
+import { formatMoney, hubLocale } from '@/lib/hubFormat';
 
 const STATUS_COLOURS: Record<string, string> = {
   open: 'bg-warning/15 text-warning border-warning/30',
@@ -30,8 +31,8 @@ const STATUS_LABELS: Record<string, string> = {
   returned: 'Came back',
 };
 
-const money = (n: number) => `₦${Number(n).toLocaleString('en-NG', { maximumFractionDigits: 0 })}`;
-const day = (iso: string | null) => iso ? new Date(iso).toLocaleDateString('en-NG') : 'never';
+const money = (n: number) => `${formatMoney(n)}`;
+const day = (iso: string | null) => iso ? new Date(iso).toLocaleDateString(hubLocale()) : 'never';
 
 export default function DropoutsPage() {
   const [tab, setTab] = useState<DropoutStatus | 'live' | 'all'>('live');
@@ -125,7 +126,7 @@ function MoveDialog({ dropout, onClose, onMove }: {
               <SelectTrigger className="mt-1.5" aria-label="Cohort"><SelectValue placeholder="Pick a cohort" /></SelectTrigger>
               <SelectContent>
                 {options.map(o => (
-                  <SelectItem key={o.id} value={o.id}>{o.label}{o.start_date ? ` (starts ${new Date(`${o.start_date}T00:00:00`).toLocaleDateString('en-NG')})` : ''}</SelectItem>
+                  <SelectItem key={o.id} value={o.id}>{o.label}{o.start_date ? ` (starts ${new Date(`${o.start_date}T00:00:00`).toLocaleDateString(hubLocale())})` : ''}</SelectItem>
                 ))}
               </SelectContent>
             </Select>

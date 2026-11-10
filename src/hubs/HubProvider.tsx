@@ -6,6 +6,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Navigate } from 'react-router-dom';
 import { supabase, setActiveHub } from '@/integrations/supabase/client';
+import { setActiveFormat } from '@/lib/hubFormat';
 import { useAuth } from '@/hooks/useAuth';
 import { resolveHub, rootUrl } from '@/hubs/resolveHub';
 
@@ -96,6 +97,7 @@ export function HubProvider({ children }: { children: ReactNode }) {
 
       const { roles, ...hub } = match;
       const isPlatformAdmin = !!platform;
+      setActiveFormat(settings as unknown as HubSettings);
       setState({
         kind: 'ready',
         value: {

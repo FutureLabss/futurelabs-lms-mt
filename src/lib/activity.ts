@@ -1,3 +1,4 @@
+import { hubTimeZone } from '@/lib/hubFormat';
 export interface ActivityEvent {
   id: string;
   created_at: string;
@@ -56,7 +57,7 @@ export function filterActivity(events: ActivityEvent[], search: string): Activit
 export function groupActivityByDay(events: ActivityEvent[]): { day: string; events: ActivityEvent[] }[] {
   const groups = new Map<string, ActivityEvent[]>();
   for (const e of events) {
-    const day = new Date(e.created_at).toLocaleDateString('en-CA', { timeZone: 'Africa/Lagos' });
+    const day = new Date(e.created_at).toLocaleDateString('en-CA', { timeZone: hubTimeZone() });
     if (!groups.has(day)) groups.set(day, []);
     groups.get(day)!.push(e);
   }

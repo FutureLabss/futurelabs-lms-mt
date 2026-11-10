@@ -12,6 +12,7 @@ import { Plus, Pencil, Trash2, PlayCircle, Repeat } from 'lucide-react';
 import { toast } from 'sonner';
 import { DataTable } from '@/components/shared/DataTable';
 import { Badge } from '@/components/ui/badge';
+import { formatMoney, hubLocale, currencySymbol } from '@/lib/hubFormat';
 
 type Kind = 'expense' | 'income';
 
@@ -21,7 +22,7 @@ interface Props {
   onPosted?: () => void;
 }
 
-const formatCurrency = (val: number) => `₦${Number(val).toLocaleString('en-NG')}`;
+const formatCurrency = (val: number) => `${formatMoney(val)}`;
 
 export function RecurringManager({ kind, categories, onPosted }: Props) {
   const { user } = useAuth();
@@ -141,7 +142,7 @@ export function RecurringManager({ kind, categories, onPosted }: Props) {
     { key: 'frequency', header: 'Frequency', render: (r: any) => <span className="capitalize">{r.frequency}</span> },
     { key: 'next_due_date', header: 'Next Due', render: (r: any) => (
       <div className="flex items-center gap-2">
-        {new Date(r.next_due_date).toLocaleDateString('en-NG')}
+        {new Date(r.next_due_date).toLocaleDateString(hubLocale())}
         {r.next_due_date <= today && r.active && <Badge variant="destructive">Due</Badge>}
       </div>
     )},
@@ -189,7 +190,7 @@ export function RecurringManager({ kind, categories, onPosted }: Props) {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <Label>Amount (₦) *</Label>
+                  <Label>Amount ({currencySymbol()}) *</Label>
                   <Input type="number" step="0.01" value={form.amount} onChange={e => setForm({ ...form, amount: e.target.value })} className="mt-1.5" />
                 </div>
                 <div>

@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { AlertTriangle, Info, Mail, MessageCircle, Phone, X } from 'lucide-react';
 import { toast } from 'sonner';
+import { hubLocale, hubTimeZone } from '@/lib/hubFormat';
 
 const REASON_COLOURS: Record<string, string> = {
   missed_classes: 'bg-warning/15 text-warning border-warning/30',
@@ -85,7 +86,7 @@ export function StudentRiskPanel({ classroomId }: { classroomId: string }) {
               <ul className="text-muted-foreground">
                 {data.uncountedSessions.map(s => (
                   <li key={`${s.cohort_label}-${s.at}`}>
-                    {new Date(s.at).toLocaleDateString('en-NG', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Africa/Lagos' })} · {s.cohort_label}: only {s.marked} of {s.cohort_size} marked in
+                    {new Date(s.at).toLocaleDateString(hubLocale(), { weekday: 'short', day: 'numeric', month: 'short', timeZone: hubTimeZone() })} · {s.cohort_label}: only {s.marked} of {s.cohort_size} marked in
                   </li>
                 ))}
               </ul>

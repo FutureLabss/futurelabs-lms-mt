@@ -17,8 +17,9 @@ import {
   School,
   Users,
 } from 'lucide-react';
+import { formatMoney, hubLocale } from '@/lib/hubFormat';
 
-const formatCurrency = (value: number) => `₦${value.toLocaleString('en-NG')}`;
+const formatCurrency = (value: number) => `${formatMoney(value)}`;
 
 const cohortStatus = (cohort: any) => {
   if (cohort.status) return cohort.status;
@@ -154,8 +155,8 @@ export default function ProgramDetailPage() {
       },
     },
     { key: 'students', header: 'Students', render: (row: any) => row.cohort_students?.[0]?.count ?? 0 },
-    { key: 'start_date', header: 'Start', render: (row: any) => row.start_date ? new Date(row.start_date).toLocaleDateString('en-NG') : '—' },
-    { key: 'end_date', header: 'End', render: (row: any) => row.end_date ? new Date(row.end_date).toLocaleDateString('en-NG') : '—' },
+    { key: 'start_date', header: 'Start', render: (row: any) => row.start_date ? new Date(row.start_date).toLocaleDateString(hubLocale()) : '—' },
+    { key: 'end_date', header: 'End', render: (row: any) => row.end_date ? new Date(row.end_date).toLocaleDateString(hubLocale()) : '—' },
   ], []);
 
   const enrollmentColumns = useMemo(() => [

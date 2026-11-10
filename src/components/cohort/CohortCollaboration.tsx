@@ -21,9 +21,10 @@ import {
   Plus, Send, Trash2, Loader2, MessageCircle, Pencil,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { hubLocale } from '@/lib/hubFormat';
 
 const fmtDate = (d: string) =>
-  new Date(`${d}T00:00:00`).toLocaleDateString('en-NG', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  new Date(`${d}T00:00:00`).toLocaleDateString(hubLocale(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 const fmtTime = (t: string) => t?.slice(0, 5);
 const fmtWhen = (iso: string) => {
   const d = new Date(iso);
@@ -33,7 +34,7 @@ const fmtWhen = (iso: string) => {
   if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
   if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
   if (diff < 86400 * 7) return `${Math.floor(diff / 86400)}d ago`;
-  return d.toLocaleDateString('en-NG');
+  return d.toLocaleDateString(hubLocale());
 };
 
 // --------------------------------------------------------------------------

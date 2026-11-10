@@ -18,6 +18,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Progress } from '@/components/ui/progress';
 import { toast } from 'sonner';
+import { useHub } from '@/hubs/HubProvider';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { StudentCurriculumView } from '@/components/classroom/StudentCurriculumView';
 import {
@@ -28,6 +29,7 @@ import {
 import { downloadICS } from '@/lib/ics';
 import { usePausedAccess } from '@/hooks/usePausedAccess';
 import { AccessPausedCard } from '@/components/payments/AccessPaused';
+import { hubLocale } from '@/lib/hubFormat';
 
 const ATTENDANCE_STATUS_COLOURS: Record<string, string> = {
   present: 'bg-success/15 text-success border-success/30',
@@ -45,7 +47,7 @@ function LessonCard({ lesson, today }: { lesson: any; today: string }) {
           <p className="font-semibold">{lesson.title}</p>
         </div>
         <p className="text-sm text-muted-foreground mt-0.5">
-          {new Date(lesson.lesson_date + 'T00:00:00').toLocaleDateString('en-NG', { weekday: 'short', month: 'short', day: 'numeric' })}
+          {new Date(lesson.lesson_date + 'T00:00:00').toLocaleDateString(hubLocale(), { weekday: 'short', month: 'short', day: 'numeric' })}
           {' · '}
           {lesson.start_time} – {lesson.end_time}
         </p>
@@ -61,6 +63,7 @@ function LessonCard({ lesson, today }: { lesson: any; today: string }) {
 
 function ScheduleCard({ s, today }: { s: any; today: string }) {
   const title = s.lessons?.title || s.title || s.modules?.title || 'Session';
+  const hubSlug = useHub().hub.slug;
 
   const handleAddToCalendar = () => {
     downloadICS({
@@ -70,6 +73,7 @@ function ScheduleCard({ s, today }: { s: any; today: string }) {
       endTime: s.end_time,
       location: s.location,
       description: s.meeting_link ? `Join online: ${s.meeting_link}` : null,
+      hubSlug,
     });
   };
 
@@ -83,7 +87,7 @@ function ScheduleCard({ s, today }: { s: any; today: string }) {
         </div>
         {s.lessons?.units?.title && <p className="text-xs text-muted-foreground mt-1">Unit: {s.lessons.units.title}</p>}
         <p className="text-sm text-muted-foreground mt-0.5">
-          {new Date(s.scheduled_date + 'T00:00:00').toLocaleDateString('en-NG', { weekday: 'short', month: 'short', day: 'numeric' })}
+          {new Date(s.scheduled_date + 'T00:00:00').toLocaleDateString(hubLocale(), { weekday: 'short', month: 'short', day: 'numeric' })}
           {' · '}{s.start_time} – {s.end_time}
         </p>
         {s.location && <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1"><MapPin className="h-3 w-3" />{s.location}</p>}
@@ -346,7 +350,7 @@ function AttendanceTab({ classroomId, cohortId }: { classroomId: string; cohortI
                 </div>
                 {session.schedules?.scheduled_date && (
                   <span className="text-xs text-muted-foreground">
-                    {new Date(`${session.schedules.scheduled_date}T00:00:00`).toLocaleDateString('en-NG', { weekday: 'short', month: 'short', day: 'numeric' })}
+                    {new Date(`${session.schedules.scheduled_date}T00:00:00`).toLocaleDateString(hubLocale(), { weekday: 'short', month: 'short', day: 'numeric' })}
                     {session.schedules.start_time ? ` · ${session.schedules.start_time}` : ''}
                   </span>
                 )}
@@ -733,7 +737,7 @@ function PresentationsTab({ classroomId, cohortId }: { classroomId: string; coho
                 {schedule?.scheduled_date && (
                   <p className="text-sm flex items-center gap-1 mt-1 text-muted-foreground">
                     <Clock className="h-3.5 w-3.5" />
-                    {new Date(`${schedule.scheduled_date}T00:00:00`).toLocaleDateString('en-NG', { weekday: 'short', month: 'short', day: 'numeric' })}
+                    {new Date(`${schedule.scheduled_date}T00:00:00`).toLocaleDateString(hubLocale(), { weekday: 'short', month: 'short', day: 'numeric' })}
                     {' · '}{schedule.start_time}–{schedule.end_time}
                   </p>
                 )}
@@ -853,7 +857,7 @@ export default function StudentClassroomPage() {
   const attendancePct = Number(progress?.attendance_pct || 0);
   const assignmentPct = Number(progress?.assignment_pct || 0);
   const formatDate = (date?: string | null) => date
-    ? new Date(`${date}T00:00:00`).toLocaleDateString('en-NG', { month: 'short', day: 'numeric', year: 'numeric' })
+    ? new Date(`${date}T00:00:00`).toLocaleDateString(hubLocale(), { month: 'short', day: 'numeric', year: 'numeric' })
     : null;
 
   return (

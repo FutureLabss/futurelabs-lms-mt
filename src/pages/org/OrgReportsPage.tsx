@@ -4,10 +4,11 @@ import { PageHeader } from '@/components/shared/PageHeader';
 import { StatCard } from '@/components/shared/StatCard';
 import { Users, CreditCard, TrendingUp } from 'lucide-react';
 import { ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts';
+import { formatMoney } from '@/lib/hubFormat';
 
 const COLORS = ['hsl(250, 84%, 54%)', 'hsl(165, 82%, 40%)', 'hsl(38, 92%, 50%)', 'hsl(0, 84%, 60%)', 'hsl(280, 65%, 60%)'];
 
-const formatCurrency = (val: number) => `₦${val.toLocaleString('en-NG')}`;
+const formatCurrency = (val: number) => `${formatMoney(val)}`;
 
 export default function OrgReportsPage() {
   const { enrollments, loading } = useOrgEnrollments();

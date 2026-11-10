@@ -10,6 +10,8 @@ import { Loader2, CalendarDays, Download, AlertTriangle, CheckCircle2 } from 'lu
 import { useCurriculumV2 } from '@/hooks/useCurriculumV2';
 import { supabase } from '@/lib/supabase';
 import { toast } from 'sonner';
+import { hubLocale } from '@/lib/hubFormat';
+import { useHub } from '@/hubs/HubProvider';
 
 const DAYS = [
   { label: 'Sun', value: 0 },
@@ -39,12 +41,12 @@ function buildPreview(units: any[], startDate: string, endDate: string, daysOfWe
   return result;
 }
 
-function buildIcs(sessions: any[], classroomName: string) {
+function buildIcs(sessions: any[], classroomName: string, hubSlug: string, hubName: string) {
   const fmtDt = (date: string, time: string) => date.replace(/-/g, '') + 'T' + time.replace(/:/g, '') + '00';
   const now = new Date().toISOString().replace(/[-:.Z]/g, '').slice(0, 15) + 'Z';
   const events = sessions.map(s => [
     'BEGIN:VEVENT',
-    `UID:${s.id}@futurelabs.lms`,
+    `UID:${s.id}@${hubSlug}.lms`,
     `DTSTAMP:${now}`,
     `DTSTART:${fmtDt(s.scheduled_date, s.start_time)}`,
     `DTEND:${fmtDt(s.scheduled_date, s.end_time)}`,
@@ -52,7 +54,7 @@ function buildIcs(sessions: any[], classroomName: string) {
     'STATUS:CONFIRMED',
     'END:VEVENT',
   ].join('\r\n')).join('\r\n');
-  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//FutureLabs LMS//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', events, 'END:VCALENDAR'].join('\r\n');
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', `PRODID:-//${hubName} LMS//EN`, 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', events, 'END:VCALENDAR'].join('\r\n');
 }
 
 interface Props {
@@ -65,6 +67,7 @@ interface Props {
 }
 
 export function AutoScheduleWizard({ open, onClose, classroomId, classroomName, cohorts, onGenerated }: Props) {
+  const { hub } = useHub();
   const { curricula, loading: curriculaLoading } = useCurriculumV2(classroomId);
 
   const [curriculumId, setCurriculumId] = useState('');
@@ -134,7 +137,7 @@ export function AutoScheduleWizard({ open, onClose, classroomId, classroomName, 
 
   const handleDownloadIcs = () => {
     if (!generated?.length) return;
-    const content = buildIcs(generated, classroomName);
+    const content = buildIcs(generated, classroomName, hub.slug, hub.name);
     const blob = new Blob([content], { type: 'text/calendar;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -162,7 +165,7 @@ export function AutoScheduleWizard({ open, onClose, classroomId, classroomName, 
                 <p className="font-semibold text-success">{generated.length} sessions scheduled</p>
                 {generated.length > 0 && (
                   <p className="text-xs text-muted-foreground mt-0.5">
-                    {new Date(generated[0].scheduled_date + 'T12:00:00').toLocaleDateString('en-NG')} – {new Date(generated[generated.length - 1].scheduled_date + 'T12:00:00').toLocaleDateString('en-NG')}
+                    {new Date(generated[0].scheduled_date + 'T12:00:00').toLocaleDateString(hubLocale())} – {new Date(generated[generated.length - 1].scheduled_date + 'T12:00:00').toLocaleDateString(hubLocale())}
                   </p>
                 )}
               </div>
@@ -173,7 +176,7 @@ export function AutoScheduleWizard({ open, onClose, classroomId, classroomName, 
                 <div key={s.id} className="flex items-center gap-3 px-4 py-2.5 text-sm">
                   <span className="w-5 text-xs text-muted-foreground">{i + 1}</span>
                   <span className="w-36 text-muted-foreground shrink-0">
-                    {new Date(s.scheduled_date + 'T12:00:00').toLocaleDateString('en-NG', { weekday: 'short', month: 'short', day: 'numeric' })}
+                    {new Date(s.scheduled_date + 'T12:00:00').toLocaleDateString(hubLocale(), { weekday: 'short', month: 'short', day: 'numeric' })}
                   </span>
                   <span className="w-28 text-muted-foreground shrink-0 text-xs">{s.start_time} – {s.end_time}</span>
                   <span className="flex-1 font-medium truncate">{s.title}</span>
@@ -320,7 +323,7 @@ export function AutoScheduleWizard({ open, onClose, classroomId, classroomName, 
                         <div key={i} className="flex items-center gap-2.5 px-3 py-2 text-xs">
                           <span className="w-4 text-muted-foreground text-center">{i + 1}</span>
                           <span className="w-28 text-muted-foreground shrink-0">
-                            {s.dayName.slice(0, 3)}, {new Date(s.date + 'T12:00:00').toLocaleDateString('en-NG', { month: 'short', day: 'numeric' })}
+                            {s.dayName.slice(0, 3)}, {new Date(s.date + 'T12:00:00').toLocaleDateString(hubLocale(), { month: 'short', day: 'numeric' })}
                           </span>
                           <span className="flex-1 font-medium truncate">{s.unit?.title}</span>
                         </div>

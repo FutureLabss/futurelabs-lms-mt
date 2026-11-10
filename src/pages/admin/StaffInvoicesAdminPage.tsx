@@ -14,6 +14,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { Check, X, FileText, Plus } from 'lucide-react';
 import { toast } from 'sonner';
+import { formatMoney, currencySymbol } from '@/lib/hubFormat';
 
 export default function StaffInvoicesAdminPage() {
   const { user } = useAuth();
@@ -109,7 +110,7 @@ export default function StaffInvoicesAdminPage() {
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <CardTitle className="text-base">{r.title}</CardTitle>
-                    <p className="text-sm text-muted-foreground mt-1">{r.staff_name} · ₦{Number(r.amount).toLocaleString()}</p>
+                    <p className="text-sm text-muted-foreground mt-1">{r.staff_name} · {formatMoney(r.amount)}</p>
                   </div>
                   <Badge variant={r.status === 'pending' ? 'default' : r.status === 'approved' ? 'secondary' : 'destructive'}>{r.status}</Badge>
                 </div>
@@ -181,7 +182,7 @@ export default function StaffInvoicesAdminPage() {
                     <Input className="mt-1.5" value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} placeholder="e.g. October consultancy" />
                   </div>
                   <div>
-                    <Label>Amount (₦) *</Label>
+                    <Label>Amount ({currencySymbol()}) *</Label>
                     <Input className="mt-1.5" type="number" step="0.01" value={form.amount} onChange={e => setForm({ ...form, amount: e.target.value })} />
                   </div>
                   <div>

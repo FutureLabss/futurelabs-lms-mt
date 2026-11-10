@@ -14,6 +14,7 @@ import { Calendar } from '@/components/ui/calendar';
 import { CalendarIcon, ChevronLeft, ChevronRight, Plus, Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useNavigate } from 'react-router-dom';
+import { formatMoney, hubLocale } from '@/lib/hubFormat';
 
 const PAGE_SIZE = 50;
 
@@ -93,7 +94,7 @@ export default function InvoicesPage() {
   const total = data?.total ?? 0;
   const totalPages = Math.ceil(total / PAGE_SIZE);
 
-  const formatCurrency = (val: number) => `₦${val.toLocaleString('en-NG')}`;
+  const formatCurrency = (val: number) => `${formatMoney(val)}`;
 
   const resetPage = () => setPage(0);
 
@@ -104,7 +105,7 @@ export default function InvoicesPage() {
     { key: 'currency', header: 'Currency' },
     { key: 'payment_plan_type', header: 'Plan', render: (r: any) => <span className="capitalize">{r.payment_plan_type}</span> },
     { key: 'status', header: 'Status', render: (r: any) => <StatusBadge status={r.status} /> },
-    { key: 'created_at', header: 'Created', render: (r: any) => new Date(r.created_at).toLocaleDateString('en-NG') },
+    { key: 'created_at', header: 'Created', render: (r: any) => new Date(r.created_at).toLocaleDateString(hubLocale()) },
   ], []);
 
   return (

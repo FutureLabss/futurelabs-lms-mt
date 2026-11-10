@@ -145,7 +145,7 @@ export function youthStatus(dob: string | null, category: string | null, onDate:
   return { age: null, youth: null };
 }
 
-// Rounded to whole naira: amounts are numeric in Postgres but float here.
+// Rounded to whole currency units: amounts are numeric in Postgres but float here.
 const sum = (xs: number[]) => Math.round(xs.reduce((s, x) => s + x, 0));
 
 export function computePartnerReport(

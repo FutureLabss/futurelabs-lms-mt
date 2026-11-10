@@ -13,6 +13,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Switch } from '@/components/ui/switch';
 import { Eye, Plus, Pencil } from 'lucide-react';
 import { toast } from 'sonner';
+import { hubLocale } from '@/lib/hubFormat';
 
 const BLANK = { program_name: '', description: '', active: true };
 
@@ -89,7 +90,7 @@ export default function ProgramsPage() {
     },
     {
       key: 'created_at', header: 'Created',
-      render: (r: any) => new Date(r.created_at).toLocaleDateString('en-NG'),
+      render: (r: any) => new Date(r.created_at).toLocaleDateString(hubLocale()),
     },
     {
       key: 'actions', header: '',

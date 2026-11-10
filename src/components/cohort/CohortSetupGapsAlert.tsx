@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { AlertTriangle, CalendarPlus, UserCheck } from 'lucide-react';
 import { toast } from 'sonner';
+import { hubLocale } from '@/lib/hubFormat';
 
 const COLLAPSED_COUNT = 5;
 
@@ -94,7 +95,7 @@ export function CohortSetupGapsAlert({ classroomId, staffList, showClassroom }: 
                     {!g.needs_schedule && g.status === 'completed' && <Badge variant="outline">Completed</Badge>}
                     {g.needs_tutor && <Badge variant="outline" className="border-warning/30 bg-warning/10 text-warning">No primary tutor</Badge>}
                     <span>
-                      {g.start_date ? new Date(g.start_date).toLocaleDateString('en-NG') : '—'} – {g.end_date ? new Date(g.end_date).toLocaleDateString('en-NG') : '—'}
+                      {g.start_date ? new Date(g.start_date).toLocaleDateString(hubLocale()) : '—'} – {g.end_date ? new Date(g.end_date).toLocaleDateString(hubLocale()) : '—'}
                       {g.primary_tutor_name && ` · Tutor: ${g.primary_tutor_name}`}
                     </span>
                   </div>

@@ -17,6 +17,7 @@ import { CalendarIcon, ChevronLeft, ChevronRight, Download, Eye, LayoutGrid, Lis
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
+import { formatMoney, hubLocale, currencySymbol } from '@/lib/hubFormat';
 
 const PAGE_SIZE = 50;
 
@@ -117,7 +118,7 @@ export default function EnrollmentsPage() {
   const total = enrollmentsData?.total ?? 0;
   const totalPages = Math.ceil(total / PAGE_SIZE);
 
-  const formatCurrency = (val: number) => `₦${val.toLocaleString('en-NG')}`;
+  const formatCurrency = (val: number) => `${formatMoney(val)}`;
 
   const getPaymentStatus = (r: any) => {
     const paid = Number(r.amount_paid);
@@ -149,7 +150,7 @@ export default function EnrollmentsPage() {
   };
 
   const formatEnrollmentDate = (r: any) => r.first_payment_date
-    ? new Date(r.first_payment_date).toLocaleDateString('en-NG')
+    ? new Date(r.first_payment_date).toLocaleDateString(hubLocale())
     : '—';
 
   const handleExport = async () => {
@@ -162,7 +163,7 @@ export default function EnrollmentsPage() {
     const headers = [
       'Full Name', 'Email', 'Primary Phone Number', 'Program', 'Training Partner', 'Cohort',
       'Organization', 'Enrollment Status', 'Payment Status',
-      'Total Amount (₦)', 'Amount Paid (₦)', 'Outstanding (₦)', 'Enrolled Date',
+      `Total Amount (${currencySymbol()})`, `Amount Paid (${currencySymbol()})`, `Outstanding (${currencySymbol()})`, 'Enrolled Date',
       ...exportCustomFields.map((f: any) => f.label),
     ];
     const rows = exportRows.map(e => {
@@ -173,7 +174,7 @@ export default function EnrollmentsPage() {
         e.organizations?.organization_name || '',
         e.enrollment_status, getPaymentStatus(e),
         Number(e.total_amount), Number(e.amount_paid), Number(e.outstanding_balance),
-        e.created_at ? new Date(e.created_at).toLocaleDateString('en-NG') : '',
+        e.created_at ? new Date(e.created_at).toLocaleDateString(hubLocale()) : '',
         ...exportCustomFields.map((f: any) => (cv[f.key] ?? '')),
       ];
     });

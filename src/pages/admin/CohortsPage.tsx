@@ -17,6 +17,7 @@ import { PrimaryTutorSelect } from '@/components/cohort/PrimaryTutorSelect';
 import { useStaffOptions } from '@/hooks/useStaffOptions';
 import { Plus } from 'lucide-react';
 import { toast } from 'sonner';
+import { hubLocale } from '@/lib/hubFormat';
 
 const STATUS_COLOURS: Record<string, string> = {
   upcoming: 'bg-blue-500/15 text-blue-600 border-blue-500/30',
@@ -120,8 +121,8 @@ export default function CohortsPage() {
         ? <span className="capitalize text-primary/80 text-sm">{r.scope_type}</span>
         : <span className="text-muted-foreground text-xs">—</span>,
     },
-    { key: 'start_date', header: 'Start', render: (r: any) => r.start_date ? new Date(r.start_date).toLocaleDateString('en-NG') : '—' },
-    { key: 'end_date', header: 'End', render: (r: any) => r.end_date ? new Date(r.end_date).toLocaleDateString('en-NG') : '—' },
+    { key: 'start_date', header: 'Start', render: (r: any) => r.start_date ? new Date(r.start_date).toLocaleDateString(hubLocale()) : '—' },
+    { key: 'end_date', header: 'End', render: (r: any) => r.end_date ? new Date(r.end_date).toLocaleDateString(hubLocale()) : '—' },
   ], [staffOptions]);
 
   return (

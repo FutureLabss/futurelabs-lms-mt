@@ -10,6 +10,7 @@ const EXEMPT = [
   /^supabase\/seed/,          // seed data may name real hubs
   /^supabase\/tests\//,       // tests use fixed fixture values
   /\.test\.(ts|tsx)$/,
+  /^src\/test\//,             // test setup and fixtures
   /^src\/integrations\/supabase\/types\.ts$/,
 ];
 

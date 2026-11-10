@@ -1,3 +1,4 @@
+import { hubLocale, hubTimeZone } from '@/lib/hubFormat';
 export type RiskReason = 'missed_classes' | 'missing_assignment';
 
 export interface RiskFlag {
@@ -24,7 +25,7 @@ export interface UncountedSession {
   cohort_size: number;
 }
 
-const shortDate = (iso: string) => new Date(iso).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', timeZone: 'Africa/Lagos' });
+const shortDate = (iso: string) => new Date(iso).toLocaleDateString(hubLocale(), { day: 'numeric', month: 'short', timeZone: hubTimeZone() });
 
 export function describeRisk(flag: Pick<RiskFlag, 'reason' | 'detail'>): string {
   if (flag.reason === 'missed_classes') {

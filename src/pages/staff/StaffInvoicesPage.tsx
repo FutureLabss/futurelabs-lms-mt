@@ -12,6 +12,7 @@ import { Badge } from '@/components/ui/badge';
 import { Plus, FileText } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { toast } from 'sonner';
+import { formatMoney, currencySymbol } from '@/lib/hubFormat';
 
 export default function StaffInvoicesPage() {
   const { user } = useAuth();
@@ -95,7 +96,7 @@ export default function StaffInvoicesPage() {
                   <Input className="mt-1.5" value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} placeholder="e.g. October consultancy" />
                 </div>
                 <div>
-                  <Label>Amount (₦) *</Label>
+                  <Label>Amount ({currencySymbol()}) *</Label>
                   <Input className="mt-1.5" type="number" step="0.01" value={form.amount} onChange={e => setForm({ ...form, amount: e.target.value })} />
                 </div>
                 <div>
@@ -126,7 +127,7 @@ export default function StaffInvoicesPage() {
                 </div>
               </CardHeader>
               <CardContent className="text-sm space-y-1">
-                <p className="font-semibold">₦{Number(r.amount).toLocaleString()}</p>
+                <p className="font-semibold">{formatMoney(r.amount)}</p>
                 {r.description && <p className="text-muted-foreground">{r.description}</p>}
                 {r.evidence_url && <a className="text-primary underline text-xs flex items-center gap-1" href={r.evidence_url} target="_blank" rel="noreferrer"><FileText className="h-3 w-3" /> Attachment</a>}
                 {r.rejection_reason && <p className="text-xs text-destructive">Reason: {r.rejection_reason}</p>}

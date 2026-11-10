@@ -4,6 +4,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { useHub } from '@/hubs/HubProvider';
+import { hubUrl } from '@/hubs/resolveHub';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { CustomFieldsForm } from '@/components/enrollment/CustomFieldsForm';
@@ -17,6 +18,7 @@ import { toast } from 'sonner';
 import { useCertificates } from '@/hooks/useCertificates';
 import { CertificateAction } from '@/components/certificates/CertificateAction';
 import { SwitchProgramDialog } from '@/components/enrollment/SwitchProgramDialog';
+import { formatMoney, hubLocale } from '@/lib/hubFormat';
 
 interface FieldValue {
   id: string;
@@ -28,7 +30,7 @@ export default function EnrollmentDetailPage() {
   const { id } = useParams<{ id: string }>();
   const certificates = useCertificates(id ? [id] : []);
   const navigate = useNavigate();
-  const { hasRole, isPlatformAdmin } = useHub();
+  const { hub, hasRole, isPlatformAdmin } = useHub();
   const isOwner = hasRole('owner');
   const queryClient = useQueryClient();
   const [verifying, setVerifying] = useState(false);
@@ -113,7 +115,7 @@ export default function EnrollmentDetailPage() {
     }
   };
 
-  const setupLink = `https://admin.futurelabs.ng/students/${id}`;
+  const setupLink = hubUrl(hub.slug, `/students/${id}`);
 
   const handleSendSetupLink = async () => {
     setSendingSetup(true);
@@ -308,7 +310,7 @@ export default function EnrollmentDetailPage() {
     }
   };
 
-  const formatCurrency = (val: number) => `₦${val.toLocaleString('en-NG')}`;
+  const formatCurrency = (val: number) => `${formatMoney(val)}`;
 
   // Group fields by category based on sort_order ranges
   const groupFields = (fields: FieldValue[]) => {
@@ -461,7 +463,7 @@ export default function EnrollmentDetailPage() {
             ['Verification', enrollment.verification_status || 'pending'],
             ['Amount Paid', formatCurrency(Number(enrollment.amount_paid))],
             ['Outstanding', formatCurrency(Number(enrollment.outstanding_balance || 0))],
-            ['Enrolled', enrollment.first_payment_date ? new Date(enrollment.first_payment_date).toLocaleDateString('en-NG') : '—'],
+            ['Enrolled', enrollment.first_payment_date ? new Date(enrollment.first_payment_date).toLocaleDateString(hubLocale()) : '—'],
           ].map(([label, value]) => (
             <div key={label as string}>
               <p className="text-xs text-muted-foreground">{label}</p>
@@ -527,7 +529,7 @@ export default function EnrollmentDetailPage() {
                   )}
                   <p className="text-xs text-muted-foreground mt-1">
                     By <span className="font-medium text-foreground">{h.admin?.full_name || h.admin?.email || 'Admin'}</span>
-                    {' · '}{new Date(h.created_at).toLocaleString('en-NG')}
+                    {' · '}{new Date(h.created_at).toLocaleString(hubLocale())}
                   </p>
                 </div>
               </div>

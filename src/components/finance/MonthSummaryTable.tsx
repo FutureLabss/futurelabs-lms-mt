@@ -1,9 +1,10 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { FinanceRow } from '@/hooks/useFinanceSummary';
+import { formatMoney, hubLocale } from '@/lib/hubFormat';
 
-const fmt = (val: number) => `₦${Number(val || 0).toLocaleString('en-NG', { maximumFractionDigits: 0 })}`;
-const fmtMonth = (iso: string) => new Date(iso).toLocaleDateString('en-NG', { month: 'short', year: 'numeric' });
+const fmt = (val: number) => `${formatMoney(val || 0)}`;
+const fmtMonth = (iso: string) => new Date(iso).toLocaleDateString(hubLocale(), { month: 'short', year: 'numeric' });
 
 interface Props {
   rows: FinanceRow[];

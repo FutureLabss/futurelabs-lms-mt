@@ -6,6 +6,7 @@ const BASE_EVENT = {
   date: '2026-09-15',
   startTime: '09:00',
   endTime: '11:00',
+  hubSlug: 'futurelabs',
 };
 
 function parseLines(content: string) {

@@ -15,6 +15,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useHub } from '@/hubs/HubProvider';
+import { formatMoney, hubLocale } from '@/lib/hubFormat';
 
 interface Installment {
   id: string;
@@ -77,7 +78,7 @@ export default function InvoiceDetailPage() {
     }
   };
 
-  const formatCurrency = (val: number) => `₦${Number(val).toLocaleString('en-NG')}`;
+  const formatCurrency = (val: number) => `${formatMoney(val)}`;
 
   const openMarkPaid = (installment: Installment) => {
     setPayDate(new Date().toISOString().slice(0, 10));
@@ -244,8 +245,8 @@ export default function InvoiceDetailPage() {
                   <div>
                     <p className="font-medium text-foreground">{formatCurrency(Number(inst.amount))}</p>
                     <p className="text-sm text-muted-foreground">
-                      Due: {new Date(inst.due_date).toLocaleDateString('en-NG')}
-                      {inst.paid_at && ` · Paid: ${new Date(inst.paid_at).toLocaleDateString('en-NG')}`}
+                      Due: {new Date(inst.due_date).toLocaleDateString(hubLocale())}
+                      {inst.paid_at && ` · Paid: ${new Date(inst.paid_at).toLocaleDateString(hubLocale())}`}
                     </p>
                   </div>
                 </div>

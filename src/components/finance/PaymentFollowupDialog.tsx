@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@/components/ui/textarea';
 import { Mail, MessageCircle, Phone } from 'lucide-react';
 import { toast } from 'sonner';
+import { formatMoney, hubLocale, hubTimeZone, currencySymbol } from '@/lib/hubFormat';
 
 export interface FollowupTarget {
   enrollment_id: string;
@@ -22,8 +23,8 @@ export interface FollowupTarget {
   guardian_phone?: string | null;
 }
 
-const money = (n: number) => `₦${Number(n || 0).toLocaleString('en-NG', { maximumFractionDigits: 0 })}`;
-const lagosToday = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Lagos' });
+const money = (n: number) => `${formatMoney(n || 0)}`;
+const lagosToday = () => new Date().toLocaleDateString('en-CA', { timeZone: hubTimeZone() });
 
 export function PaymentFollowupDialog({ target, state, onClose, onLog }: {
   target: FollowupTarget;
@@ -104,7 +105,7 @@ export function PaymentFollowupDialog({ target, state, onClose, onLog }: {
                 <Input id="promise-date" type="date" min={lagosToday()} value={date} onChange={e => setDate(e.target.value)} className="mt-1.5" />
               </div>
               <div>
-                <Label htmlFor="promise-amount">Amount (₦, optional)</Label>
+                <Label htmlFor="promise-amount">Amount ({currencySymbol()}, optional)</Label>
                 <Input id="promise-amount" type="number" min={1} value={amount} onChange={e => setAmount(e.target.value)} className="mt-1.5" />
               </div>
             </div>
@@ -130,9 +131,9 @@ export function PaymentFollowupDialog({ target, state, onClose, onLog }: {
                   <li key={h.id} className="text-sm">
                     <span className="font-medium">{FOLLOWUP_LABELS[h.kind]}</span>
                     {h.kind === 'promise' && h.promised_date && (
-                      <span> · {h.promised_amount ? `${money(h.promised_amount)} ` : ''}by {new Date(`${h.promised_date}T00:00:00`).toLocaleDateString('en-NG')}</span>
+                      <span> · {h.promised_amount ? `${money(h.promised_amount)} ` : ''}by {new Date(`${h.promised_date}T00:00:00`).toLocaleDateString(hubLocale())}</span>
                     )}
-                    <span className="text-muted-foreground"> · {new Date(h.created_at).toLocaleDateString('en-NG')}{h.by_name ? ` · ${h.by_name}` : ''}</span>
+                    <span className="text-muted-foreground"> · {new Date(h.created_at).toLocaleDateString(hubLocale())}{h.by_name ? ` · ${h.by_name}` : ''}</span>
                     {h.note && <p className="text-muted-foreground">{h.note}</p>}
                   </li>
                 ))}

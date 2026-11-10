@@ -15,6 +15,7 @@ import { AlertTriangle, Wallet, Clock } from 'lucide-react';
 import { usePaymentFollowups } from '@/hooks/usePaymentFollowups';
 import { PaymentFollowupDialog, type FollowupTarget } from '@/components/finance/PaymentFollowupDialog';
 import { FOLLOWUP_LABELS, daysAgo, followupBucket, followupSummary } from '@/lib/followups';
+import { formatMoney, hubLocale } from '@/lib/hubFormat';
 
 const FOLLOWUP_COLOURS: Record<string, string> = {
   promised: 'bg-blue-500/15 text-blue-600 border-blue-500/30',
@@ -51,7 +52,7 @@ type Collection = {
   messages_sent: number;
 };
 
-const fmt = (n: number) => `₦${Number(n || 0).toLocaleString('en-NG')}`;
+const fmt = (n: number) => `${formatMoney(n || 0)}`;
 
 export default function OutstandingInvoicesPage() {
   const [tab, setTab] = useState<'all' | 'overdue' | 'promised' | 'written_off'>('overdue');
@@ -168,7 +169,7 @@ export default function OutstandingInvoicesPage() {
                       <TableCell className="text-right">{fmt(r.total_amount)}</TableCell>
                       <TableCell className="text-right">{fmt(r.amount_paid)}</TableCell>
                       <TableCell className="text-right font-semibold">{fmt(r.outstanding)}</TableCell>
-                      <TableCell>{r.next_due_date ? new Date(r.next_due_date).toLocaleDateString('en-NG') : '—'}</TableCell>
+                      <TableCell>{r.next_due_date ? new Date(r.next_due_date).toLocaleDateString(hubLocale()) : '—'}</TableCell>
                       <TableCell>
                         {r.is_overdue ? (
                           <div className="space-y-1">
@@ -177,7 +178,7 @@ export default function OutstandingInvoicesPage() {
                               const c = collection.get(r.enrollment_id);
                               if (!c || c.on_hold) return null;
                               if (c.access_paused) return <div className="text-xs font-medium text-destructive">Access paused</div>;
-                              if (c.pause_date && r.days_overdue >= 7) return <div className="text-xs text-muted-foreground">Access pauses {new Date(`${c.pause_date}T00:00:00`).toLocaleDateString('en-NG')}</div>;
+                              if (c.pause_date && r.days_overdue >= 7) return <div className="text-xs text-muted-foreground">Access pauses {new Date(`${c.pause_date}T00:00:00`).toLocaleDateString(hubLocale())}</div>;
                               return null;
                             })()}
                           </div>

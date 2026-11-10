@@ -45,6 +45,7 @@ import { CohortAnalyticsTab } from '@/components/cohort/CohortAnalyticsTab';
 import { PrimaryTutorSelect } from '@/components/cohort/PrimaryTutorSelect';
 import { CohortScheduleTab, CohortAnnouncementsTab, CohortChatTab } from '@/components/cohort/CohortCollaboration';
 import { Megaphone, MessageCircle } from 'lucide-react';
+import { formatMoney, hubLocale } from '@/lib/hubFormat';
 
 const GRADUATION_COLOURS: Record<string, string> = {
   graduated: 'bg-success/15 text-success border-success/30',
@@ -185,7 +186,7 @@ const ENROLL_COLOURS: Record<string, string> = {
   completed: 'bg-muted text-muted-foreground border-muted',
 };
 
-const formatCurrency = (val: number) => `₦${val.toLocaleString('en-NG')}`;
+const formatCurrency = (val: number) => `${formatMoney(val)}`;
 
 function CohortEditForm({ cohort, onSaved }: { cohort: any; onSaved: () => void }) {
   const [form, setForm] = useState({
@@ -548,7 +549,7 @@ export default function CohortDetailPage() {
 
   const presentationColumns = useMemo(() => [
     { key: 'title', header: 'Presentation', render: (r: any) => <span className="font-medium">{r.title}</span> },
-    { key: 'date', header: 'Date', render: (r: any) => r.schedules?.scheduled_date ? `${new Date(`${r.schedules.scheduled_date}T00:00:00`).toLocaleDateString('en-NG')} · ${r.schedules.start_time}–${r.schedules.end_time}` : '—' },
+    { key: 'date', header: 'Date', render: (r: any) => r.schedules?.scheduled_date ? `${new Date(`${r.schedules.scheduled_date}T00:00:00`).toLocaleDateString(hubLocale())} · ${r.schedules.start_time}–${r.schedules.end_time}` : '—' },
     { key: 'pass_score', header: 'Pass Score', render: (r: any) => `${r.pass_score} / ${r.max_score}` },
     { key: 'status', header: 'Status', render: (r: any) => <Badge variant="outline" className={`capitalize ${STATUS_COLOURS[r.status] || ''}`}>{r.status}</Badge> },
     {
@@ -615,7 +616,7 @@ export default function CohortDetailPage() {
   const assignmentColumns = useMemo(() => [
     { key: 'title', header: 'Assignment', render: (r: any) => <span className="font-medium">{r.title}</span> },
     { key: 'unit', header: 'Unit', render: (r: any) => r.units?.title || r.old_lessons?.title || '—' },
-    { key: 'due_date', header: 'Due', render: (r: any) => r.due_date ? new Date(r.due_date).toLocaleDateString('en-NG') : '—' },
+    { key: 'due_date', header: 'Due', render: (r: any) => r.due_date ? new Date(r.due_date).toLocaleDateString(hubLocale()) : '—' },
     { key: 'status', header: 'Status', render: (r: any) => <Badge variant="outline" className={STATUS_COLOURS[r.status] || ''}>{r.status}</Badge> },
     { key: 'actions', header: '', render: (r: any) => r.status !== 'published' ? (
       <Button size="sm" variant="outline" onClick={() => publishAssignment(r.id)}>
@@ -686,7 +687,7 @@ export default function CohortDetailPage() {
         <Badge variant="outline" className={`capitalize ${STATUS_COLOURS[cohort.status] || ''}`}>{cohort.status}</Badge>
         {cohort.scope_type && <Badge variant="outline" className="capitalize text-primary/80">Scope: {cohort.scope_type}</Badge>}
         <span className="text-sm text-muted-foreground">
-          {cohort.start_date ? new Date(cohort.start_date).toLocaleDateString('en-NG') : 'No start date'} – {cohort.end_date ? new Date(cohort.end_date).toLocaleDateString('en-NG') : 'ongoing'}
+          {cohort.start_date ? new Date(cohort.start_date).toLocaleDateString(hubLocale()) : 'No start date'} – {cohort.end_date ? new Date(cohort.end_date).toLocaleDateString(hubLocale()) : 'ongoing'}
         </span>
       </div>
 

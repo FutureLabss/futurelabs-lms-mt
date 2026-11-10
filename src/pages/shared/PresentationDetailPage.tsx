@@ -14,6 +14,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from 'sonner';
 import { ArrowLeft, Calendar, CheckCircle, ClipboardCheck, Loader2, MapPin, School } from 'lucide-react';
+import { hubLocale } from '@/lib/hubFormat';
 
 function RosterList({ presentationId, cohortId, canGrade, maxScore }: { presentationId: string; cohortId: string; canGrade: boolean; maxScore?: number | null }) {
   const { roster, loading, gradePresentation } = usePresentationRoster(presentationId, cohortId);
@@ -190,7 +191,7 @@ export default function PresentationDetailPage() {
           <Calendar className="h-5 w-5 text-primary mb-2" />
           <p className="text-xs text-muted-foreground">Date</p>
           <p className="font-medium">
-            {schedule?.scheduled_date ? new Date(`${schedule.scheduled_date}T00:00:00`).toLocaleDateString('en-NG') : '—'}
+            {schedule?.scheduled_date ? new Date(`${schedule.scheduled_date}T00:00:00`).toLocaleDateString(hubLocale()) : '—'}
             {schedule?.start_time ? ` · ${schedule.start_time}–${schedule.end_time}` : ''}
           </p>
         </div>

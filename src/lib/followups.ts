@@ -1,4 +1,5 @@
 import type { FollowupKind, FollowupState } from '@/hooks/usePaymentFollowups';
+import { formatMoney, hubLocale } from '@/lib/hubFormat';
 
 export const FOLLOWUP_LABELS: Record<FollowupKind, string> = {
   called: 'Called',
@@ -9,8 +10,8 @@ export const FOLLOWUP_LABELS: Record<FollowupKind, string> = {
   reopened: 'Reopened',
 };
 
-const money = (n: number) => `₦${Number(n).toLocaleString('en-NG', { maximumFractionDigits: 0 })}`;
-const day = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString('en-NG', { day: 'numeric', month: 'short' });
+const money = (n: number) => `${formatMoney(n)}`;
+const day = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString(hubLocale(), { day: 'numeric', month: 'short' });
 
 export type FollowupBucket = 'written_off' | 'promised' | 'broken' | 'none';
 

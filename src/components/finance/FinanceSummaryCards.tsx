@@ -1,7 +1,8 @@
 import { StatCard } from '@/components/shared/StatCard';
 import { TrendingUp, Banknote, Receipt, Wallet } from 'lucide-react';
+import { formatMoney } from '@/lib/hubFormat';
 
-const fmt = (val: number) => `₦${Number(val || 0).toLocaleString('en-NG', { maximumFractionDigits: 0 })}`;
+const fmt = (val: number) => `${formatMoney(val || 0)}`;
 
 interface Totals {
   revenue: number;

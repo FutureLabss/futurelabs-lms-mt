@@ -5,6 +5,16 @@ import { CertificateView, type CertificateData } from '@/components/certificates
 import { Button } from '@/components/ui/button';
 import { BadgeCheck, Copy, Download, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
+import { hubLocale } from '@/lib/hubFormat';
+import { hubUrl } from '@/hubs/resolveHub';
+import { brandingAssetUrl } from '@/hubs/brandingAsset';
+
+interface VerifiedCertificate extends CertificateData {
+  hub_slug: string;
+  hub_logo_path: string | null;
+  branding: { primary_color?: string };
+  certificate_template: { signatory_name?: string; signatory_title?: string; signature_path?: string };
+}
 
 // Public: anyone with the link can see and verify a certificate; "Download PDF"
 // uses the browser's print-to-PDF with a one-page A4 landscape layout.
@@ -15,11 +25,20 @@ export default function CertificatePage() {
     queryFn: async () => {
       const { data, error } = await untypedRpc('verify_certificate', { p_code: code });
       if (error) throw error;
-      return data as CertificateData | null;
+      const c = data as VerifiedCertificate | null;
+      if (!c) return null;
+      return {
+        ...c,
+        hub_logo_url: brandingAssetUrl(c.hub_logo_path),
+        signatory_name: c.certificate_template?.signatory_name ?? null,
+        signatory_title: c.certificate_template?.signatory_title ?? null,
+        signature_url: brandingAssetUrl(c.certificate_template?.signature_path),
+        accent_color: c.branding?.primary_color ?? null,
+      };
     },
   });
-  // Printed and shared links always use the live site, even from a preview or local copy.
-  const url = `https://admin.futurelabs.ng/certificate/${code.toUpperCase()}`;
+  // Printed and shared links always point at the issuing hub's host, even from a legacy root-domain link.
+  const url = cert ? hubUrl(cert.hub_slug, `/certificate/${code.toUpperCase()}`) : '';
 
   if (isLoading) return <div className="flex min-h-screen items-center justify-center"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" /></div>;
 
@@ -39,11 +58,11 @@ export default function CertificatePage() {
       <div className="mx-auto mb-4 flex max-w-5xl flex-col gap-3 sm:flex-row sm:items-center sm:justify-between print:hidden">
         {cert.revoked ? (
           <p className="flex items-center gap-2 font-medium text-destructive">
-            <XCircle className="h-5 w-5" />This certificate was revoked on {cert.revoked_at ? new Date(cert.revoked_at).toLocaleDateString('en-NG') : ''} and is no longer valid.
+            <XCircle className="h-5 w-5" />This certificate was revoked on {cert.revoked_at ? new Date(cert.revoked_at).toLocaleDateString(hubLocale()) : ''} and is no longer valid.
           </p>
         ) : (
           <p className="flex items-center gap-2 font-medium text-success">
-            <BadgeCheck className="h-5 w-5" />Verified: issued by {cert.hub_name || 'FutureLabs'} on {new Date(cert.issued_at).toLocaleDateString('en-NG')}
+            <BadgeCheck className="h-5 w-5" />Verified: issued by {cert.hub_name} on {new Date(cert.issued_at).toLocaleDateString(hubLocale())}
           </p>
         )}
         {!cert.revoked && (

@@ -15,10 +15,11 @@ import { toast } from 'sonner';
 import { StatCard } from '@/components/shared/StatCard';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { RecurringManager } from '@/components/shared/RecurringManager';
+import { formatMoney, hubLocale, currencySymbol } from '@/lib/hubFormat';
 
 const CATEGORIES = ['rent', 'utilities', 'supplies', 'internet', 'maintenance', 'marketing', 'travel', 'other'];
 
-const formatCurrency = (val: number) => `₦${val.toLocaleString('en-NG')}`;
+const formatCurrency = (val: number) => `${formatMoney(val)}`;
 
 export default function ExpensesPage() {
   const { user } = useAuth();
@@ -105,7 +106,7 @@ export default function ExpensesPage() {
     .reduce((s, r) => s + Number(r.amount), 0);
 
   const columns = useMemo(() => [
-    { key: 'payment_date', header: 'Date', render: (r: any) => new Date(r.payment_date).toLocaleDateString('en-NG') },
+    { key: 'payment_date', header: 'Date', render: (r: any) => new Date(r.payment_date).toLocaleDateString(hubLocale()) },
     { key: 'category', header: 'Category', render: (r: any) => <span className="capitalize">{r.category}</span> },
     { key: 'vendor_name', header: 'Vendor', render: (r: any) => r.vendor_name || '—' },
     { key: 'amount', header: 'Amount', render: (r: any) => formatCurrency(Number(r.amount)) },
@@ -151,7 +152,7 @@ export default function ExpensesPage() {
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <Label>Amount (₦) *</Label>
+                    <Label>Amount ({currencySymbol()}) *</Label>
                     <Input type="number" step="0.01" value={form.amount} onChange={e => setForm({ ...form, amount: e.target.value })} className="mt-1.5" />
                   </div>
                   <div>

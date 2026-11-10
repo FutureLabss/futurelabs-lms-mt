@@ -4,10 +4,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { Loader2 } from 'lucide-react';
 import { useMonthDetail } from '@/hooks/useMonthDetail';
+import { formatMoney, hubLocale } from '@/lib/hubFormat';
 
-const fmt = (val: number) => `₦${Number(val || 0).toLocaleString('en-NG', { maximumFractionDigits: 0 })}`;
-const fmtDate = (iso: string) => new Date(iso).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' });
-const fmtMonth = (iso: string) => new Date(iso).toLocaleDateString('en-NG', { month: 'long', year: 'numeric' });
+const fmt = (val: number) => `${formatMoney(val || 0)}`;
+const fmtDate = (iso: string) => new Date(iso).toLocaleDateString(hubLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
+const fmtMonth = (iso: string) => new Date(iso).toLocaleDateString(hubLocale(), { month: 'long', year: 'numeric' });
 
 const DISPLAY_CAP = 100;
 

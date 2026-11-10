@@ -13,6 +13,7 @@ import { Label } from '@/components/ui/label';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from 'sonner';
+import { formatMoney, hubLocale } from '@/lib/hubFormat';
 
 const STATUS_COLOURS: Record<string, string> = {
   pending: 'bg-warning/15 text-warning border-warning/30',
@@ -21,7 +22,7 @@ const STATUS_COLOURS: Record<string, string> = {
   cancelled: 'bg-muted text-muted-foreground border-muted',
 };
 
-const money = (n: number) => `₦${Number(n).toLocaleString('en-NG', { maximumFractionDigits: 0 })}`;
+const money = (n: number) => `${formatMoney(n)}`;
 
 export default function CertificatesPage() {
   const isOwner = useHub().hasRole('owner');   // the old CEO
@@ -39,7 +40,7 @@ export default function CertificatesPage() {
     { key: 'requested_by_name', header: 'Requested', render: (r: CertificateRequest) => (
       <div>
         <p>{r.requested_by_name || '—'}</p>
-        <p className="text-xs text-muted-foreground">{new Date(r.requested_at).toLocaleDateString('en-NG')}</p>
+        <p className="text-xs text-muted-foreground">{new Date(r.requested_at).toLocaleDateString(hubLocale())}</p>
         {r.note && <p className="mt-1 max-w-64 text-xs italic text-muted-foreground">“{r.note}”</p>}
       </div>
     ) },

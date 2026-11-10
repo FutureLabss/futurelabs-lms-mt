@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { toast } from 'sonner';
 import { Bell, CheckCheck, Clock, Mail, MailOpen, CalendarPlus, ArrowRight } from 'lucide-react';
+import { hubLocale } from '@/lib/hubFormat';
 
 const TYPE_COLOURS: Record<string, string> = {
   payment: 'border-success/30 text-success bg-success/10',
@@ -68,7 +69,7 @@ function NotificationCard({ notification, onMarkRead }: { notification: any; onM
           )}
           <p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground">
             <Clock className="h-3.5 w-3.5" />
-            {new Date(notification.created_at).toLocaleString('en-NG')}
+            {new Date(notification.created_at).toLocaleString(hubLocale())}
           </p>
         </div>
         {!notification.read && (
@@ -139,7 +140,7 @@ export default function StudentNotificationsPage() {
         <div className="glass-card rounded-xl border border-border p-4">
           <p className="text-sm font-medium">Latest</p>
           <p className="mt-2 truncate text-lg font-semibold">{notifications[0]?.title || 'No notifications'}</p>
-          <p className="text-xs text-muted-foreground">{notifications[0] ? new Date(notifications[0].created_at).toLocaleDateString('en-NG') : 'You are all caught up'}</p>
+          <p className="text-xs text-muted-foreground">{notifications[0] ? new Date(notifications[0].created_at).toLocaleDateString(hubLocale()) : 'You are all caught up'}</p>
         </div>
       </div>
 

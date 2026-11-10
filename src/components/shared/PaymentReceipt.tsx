@@ -3,6 +3,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { Printer, Download } from 'lucide-react';
+import { formatMoney, hubLocale } from '@/lib/hubFormat';
 
 interface ReceiptData {
   payment_reference: string;
@@ -25,7 +26,7 @@ export function PaymentReceipt({ open, onOpenChange, receipt }: PaymentReceiptPr
 
   if (!receipt) return null;
 
-  const formatCurrency = (val: number) => `₦${val.toLocaleString('en-NG')}`;
+  const formatCurrency = (val: number) => `${formatMoney(val)}`;
 
   const handlePrint = () => {
     const content = printRef.current;
@@ -73,7 +74,7 @@ export function PaymentReceipt({ open, onOpenChange, receipt }: PaymentReceiptPr
             <div className="header" style={{ textAlign: 'center', marginBottom: 20 }}>
               <h1 className="text-xl font-bold text-foreground">Payment Receipt</h1>
               <p className="text-xs text-muted-foreground mt-1">
-                {new Date(receipt.created_at).toLocaleDateString('en-NG', { year: 'numeric', month: 'long', day: 'numeric' })}
+                {new Date(receipt.created_at).toLocaleDateString(hubLocale(), { year: 'numeric', month: 'long', day: 'numeric' })}
               </p>
               <span className="inline-block mt-2 px-3 py-1 rounded-full text-xs font-semibold bg-success/15 text-success">
                 PAID

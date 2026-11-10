@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Check, X } from 'lucide-react';
 import { toast } from 'sonner';
+import { formatMoney, hubLocale } from '@/lib/hubFormat';
 
 export default function InvoiceApprovalsPage() {
   const { user } = useAuth();
@@ -85,7 +86,7 @@ export default function InvoiceApprovalsPage() {
               <div className="rounded-lg border border-border overflow-hidden">
                 <div className="bg-muted/50 px-3 py-2 flex justify-between text-xs font-medium">
                   <span>Proposed Total</span>
-                  <span>₦{Number(r.payload.total_amount || 0).toLocaleString()}</span>
+                  <span>{formatMoney(r.payload.total_amount || 0)}</span>
                 </div>
                 {r.payload.installments?.length > 0 && (
                   <table className="w-full text-xs">
@@ -102,15 +103,15 @@ export default function InvoiceApprovalsPage() {
                       {r.payload.installments.map((inst: any, i: number) => (
                         <tr key={i} className="border-t border-border">
                           <td className="px-3 py-1.5 text-muted-foreground">{i + 1}</td>
-                          <td className="px-3 py-1.5">{inst.due_date ? new Date(inst.due_date).toLocaleDateString('en-NG') : '—'}</td>
-                          <td className="px-3 py-1.5 text-right font-mono">₦{Number(inst.amount || 0).toLocaleString()}</td>
+                          <td className="px-3 py-1.5">{inst.due_date ? new Date(inst.due_date).toLocaleDateString(hubLocale()) : '—'}</td>
+                          <td className="px-3 py-1.5 text-right font-mono">{formatMoney(inst.amount || 0)}</td>
                           <td className="px-3 py-1.5">
                             <span className={`capitalize font-medium ${inst.status === 'paid' ? 'text-success' : 'text-muted-foreground'}`}>
                               {inst.status}
                             </span>
                           </td>
                           <td className="px-3 py-1.5 text-muted-foreground">
-                            {inst.paid_at ? new Date(inst.paid_at).toLocaleDateString('en-NG') : '—'}
+                            {inst.paid_at ? new Date(inst.paid_at).toLocaleDateString(hubLocale()) : '—'}
                           </td>
                         </tr>
                       ))}

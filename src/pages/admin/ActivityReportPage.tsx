@@ -18,6 +18,7 @@ import {
   CreditCard, Layers, Search, ShieldCheck, Trash2, UserPlus, Users,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { formatMoney, hubLocale } from '@/lib/hubFormat';
 
 const RANGES = [
   { value: '1', label: 'Last 24 hours' },
@@ -135,7 +136,7 @@ function ManageAccessDialog() {
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium">{v.full_name || v.email}</p>
                   <p className="truncate text-xs text-muted-foreground">
-                    {v.hub_name} · added {new Date(v.granted_at).toLocaleDateString('en-NG')}{v.granted_by_name ? ` by ${v.granted_by_name}` : ''}
+                    {v.hub_name} · added {new Date(v.granted_at).toLocaleDateString(hubLocale())}{v.granted_by_name ? ` by ${v.granted_by_name}` : ''}
                   </p>
                 </div>
                 <Button size="icon" variant="ghost" className="text-destructive" disabled={busy} onClick={() => handleRevoke(v.id)} aria-label={`Remove ${v.full_name || v.email}`}>
@@ -164,7 +165,7 @@ export default function ActivityReportPage() {
   const days = useMemo(() => groupActivityByDay(visible), [visible]);
   const showHub = isOwner && new Set(data.events.map(e => e.hub_id)).size > 1;
   const stats = data.stats;
-  const n = (v: number | undefined) => (loading && !stats ? '…' : Number(v ?? 0).toLocaleString('en-NG'));
+  const n = (v: number | undefined) => (loading && !stats ? '…' : Number(v ?? 0).toLocaleString(hubLocale()));
 
   const classroomColumns = useMemo(() => [
     { key: 'classroom_name', header: 'Classroom', render: (r: ClassroomActivity) => <span className="font-medium">{r.classroom_name}</span> },
@@ -173,7 +174,7 @@ export default function ActivityReportPage() {
     { key: 'classes_cancelled', header: 'Cancelled', render: (r: ClassroomActivity) => r.classes_cancelled ? <span className="text-destructive">{r.classes_cancelled}</span> : 0 },
     { key: 'check_ins', header: 'Check-ins' },
     { key: 'submissions', header: 'Submissions' },
-    { key: 'last_activity_at', header: 'Last activity', render: (r: ClassroomActivity) => r.last_activity_at ? new Date(r.last_activity_at).toLocaleString('en-NG', { dateStyle: 'medium', timeStyle: 'short' }) : '—' },
+    { key: 'last_activity_at', header: 'Last activity', render: (r: ClassroomActivity) => r.last_activity_at ? new Date(r.last_activity_at).toLocaleString(hubLocale(), { dateStyle: 'medium', timeStyle: 'short' }) : '—' },
   ], [showHub]);
 
   if (checking) return <div className="flex justify-center py-12"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" /></div>;
@@ -214,7 +215,7 @@ export default function ActivityReportPage() {
         <StatCard title="New enrollments" value={n(stats?.enrollments)} icon={UserPlus} />
         <StatCard
           title="Payments received"
-          value={loading && !stats ? '…' : `₦${Number(stats?.payments_amount ?? 0).toLocaleString('en-NG', { maximumFractionDigits: 0 })}`}
+          value={loading && !stats ? '…' : `${formatMoney(stats?.payments_amount ?? 0)}`}
           icon={CreditCard}
           trend={stats ? `${n(stats.payments_count)} payment${stats.payments_count === 1 ? '' : 's'} · same basis as Finance` : undefined}
           trendUp
@@ -255,7 +256,7 @@ export default function ActivityReportPage() {
           {days.map(({ day, events }) => (
             <div key={day}>
               <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                {new Date(`${day}T12:00:00`).toLocaleDateString('en-NG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+                {new Date(`${day}T12:00:00`).toLocaleDateString(hubLocale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
                 <span className="ml-2 font-normal normal-case">· {events.length} event{events.length === 1 ? '' : 's'}</span>
               </p>
               <ol className="divide-y divide-border rounded-xl border border-border bg-card">
@@ -276,7 +277,7 @@ export default function ActivityReportPage() {
                         <span className="min-w-0 flex-1">
                           <span className="block text-sm">{e.summary}</span>
                           <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-                            <span>{new Date(e.created_at).toLocaleTimeString('en-NG', { hour: '2-digit', minute: '2-digit' })}</span>
+                            <span>{new Date(e.created_at).toLocaleTimeString(hubLocale(), { hour: '2-digit', minute: '2-digit' })}</span>
                             <span>· {e.actor_name || 'System'}</span>
                             {e.classroom_name && <span>· {e.classroom_name}</span>}
                             {showHub && e.hub_name && <Badge variant="outline" className="h-5 px-1.5 text-[10px]">{e.hub_name}</Badge>}

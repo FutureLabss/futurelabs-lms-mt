@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { CheckCircle, XCircle, ExternalLink } from 'lucide-react';
 import { toast } from 'sonner';
+import { formatMoney, hubLocale } from '@/lib/hubFormat';
 
 interface BankMatch {
   id: string;
@@ -86,7 +87,7 @@ export default function PendingPaymentsPage() {
 
   const refetchItems = () => queryClient.invalidateQueries({ queryKey: ['pending-payments'] });
 
-  const formatCurrency = (val: number) => `₦${Number(val).toLocaleString('en-NG')}`;
+  const formatCurrency = (val: number) => `${formatMoney(val)}`;
 
   const approve = async (p: PendingPayment, paymentDate: string, match: BankMatch | null) => {
     setBusyId(p.id);
@@ -250,7 +251,7 @@ export default function PendingPaymentsPage() {
               <div className="rounded-md border border-emerald-600/30 bg-emerald-600/10 p-3 text-sm">
                 <p className="font-medium text-emerald-700 dark:text-emerald-400">Matched to a bank deposit</p>
                 <p className="text-xs text-muted-foreground mt-1">
-                  {new Date(bankMatch.occurred_at).toLocaleString('en-NG')} · {formatCurrency(Number(bankMatch.amount))}
+                  {new Date(bankMatch.occurred_at).toLocaleString(hubLocale())} · {formatCurrency(Number(bankMatch.amount))}
                   {bankMatch.payer ? ` · ${bankMatch.payer}` : ''}
                 </p>
                 <p className="text-xs text-muted-foreground mt-1">

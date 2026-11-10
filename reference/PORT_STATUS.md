@@ -126,8 +126,8 @@ Other baseline objects
 | delete-user-account | todo | |
 | email-unsubscribe | todo | |
 | generate-curriculum | todo | |
-| impersonate-user | todo | Remove hard-coded superadmin email |
-| invite-admin | todo | Remove hard-coded superadmin email; `redirectTo: hubUrl` |
+| impersonate-user | ported | Platform admins only; target must be a member of `x-hub-id`; link lands on the hub host (step 11) |
+| invite-admin | ported | Hub owner or platform admin (decision 1: admin invites are the owner's; `create_admin_invite` checks again); `redirectTo: hubUrl` (step 11) |
 | paystack-init | todo | Paystack secret per hub via Vault |
 | paystack-verify | todo | Webhook: hub from reference/metadata |
 | process-lead-follow-ups | todo | Cron |
@@ -165,6 +165,14 @@ Other baseline objects
 13. Pause thresholds stay fixed for every hub: warning from day 7, pause at 30+ days overdue and 7+ days after a day-7+ warning, guardian WhatsApp from day 30, nothing automated after day 90.
 14. `lesson_materials`: **dropped** with the v1 curriculum tables (2026-11-10).
 
+## App (steps 10–12)
+
+- **Roles (step 11):** `useAuth()` keeps only the session. Role checks are `useHub().hasRole(...)`; old `isSuperadmin` → `hasRole('owner')` (decision 1); "Preview as student" and hub management → platform admins. The hard-coded superadmin email is gone from the app and functions.
+- **Formatting (step 12):** money, dates and numbers go through `src/lib/hubFormat.ts` (`formatMoney`, `hubLocale`, `hubTimeZone`, `currencySymbol`, `useHubFormat`). `HubProvider` sets the active hub's format; on public hub pages it comes from `get_public_hub`. Mechanical date calls keep their old behaviour (locale only, no time zone added) so day-only dates don't shift.
+- **Branding (step 12):** bank details on the student invoice come from `hub_settings.payment_bank` (a hub without it shows "ask the front desk"); the support email from `branding.contact_email` (hidden if unset); the certificate's logo, signatory, signature and accent colour from `certificate_template` + `branding.primary_color` (paths are site paths, full URLs or objects in the `branding` bucket). Invoice currency defaults to the hub's.
+- `DemoPage` and the unrouted `Index` page were removed (demo expiry was dropped, decision 2; neither page had a route after step 10).
+- `check-tenant-literals` now also exempts `src/test/` (the test hub fixture carries the first hub's NGN/en-NG/Lagos settings so existing expectations hold).
+
 ## Open questions
 
 (none)
@@ -200,4 +208,5 @@ Other baseline objects
 - Calendar tokens: old tokens were one per user; load each into the hub of that user's membership (old `hub_members.hub_id`).
 - Old `hub_invitations.hub_role = 'member'` carried no role: map pending ones to the role the inviter meant (likely `staff`) or drop them; old `is_demo` invitations are dropped with the demo rule.
 - Old `pending_admin_invites` had no hub: load each into the inviter's hub (`invited_by` → old `hub_members.hub_id`).
+- Existing hub's settings for step 12: `branding = {name: 'FutureLabs', primary_color: '#F57F20', contact_email: 'support@futurelabs.ng', logo_path: '/certificates/futurelabs-logo.svg'}`, `certificate_template = {signatory_name: 'Udim Manasseh', signatory_title: 'Founder FutureLabs', signature_path: '/certificates/udim-manasseh-signature.png'}`, `payment_bank = {bank: 'Moniepoint MFB', account_name: 'Future Labs Ltd', account_number: '8288339819'}`, `currency 'NGN'`, `locale 'en-NG'`, `time_zone 'Africa/Lagos'` (values the old app hard-coded).
 - Storage: copy every object to `<hub_id>/<old path>` (assignment-submissions: `<hub_id>/<user_id>/…`) and rewrite the stored URLs (`enrollments.payment_evidence_url`, `pending_payments.evidence_url`, `assignment_submissions.file_url`/`image_url`, `staff_invoices.evidence_url`, photo field values).

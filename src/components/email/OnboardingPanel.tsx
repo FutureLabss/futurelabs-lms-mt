@@ -17,6 +17,8 @@ import {
 } from '@/components/ui/alert-dialog';
 import { FlaskConical, Mail, Pencil, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
+import { useHub } from '@/hubs/HubProvider';
+import { hubLocale } from '@/lib/hubFormat';
 
 const STATUS_COLOURS: Record<string, string> = {
   active: 'bg-success/15 text-success border-success/30',
@@ -62,7 +64,7 @@ export function OnboardingPanel() {
       </div>
     ) },
     { key: 'program_name', header: 'Programme', render: (r: OnboardingJourney) => r.program_name || '—' },
-    { key: 'started_at', header: 'Joined', render: (r: OnboardingJourney) => new Date(r.started_at).toLocaleDateString('en-NG') },
+    { key: 'started_at', header: 'Joined', render: (r: OnboardingJourney) => new Date(r.started_at).toLocaleDateString(hubLocale()) },
     { key: 'sent', header: 'Emails sent', render: (r: OnboardingJourney) => `${r.sent} of ${activeSteps}` },
     { key: 'status', header: 'Status', render: (r: OnboardingJourney) => (
       <span className="flex items-center gap-2">
@@ -176,6 +178,8 @@ function StepDialog({ step, busy, onClose, onSave, onTest }: {
   onSave: (draft: StepDraft) => void;
   onTest: (step: Pick<StepDraft, 'subject' | 'body' | 'from_name' | 'reply_to'>) => void;
 }) {
+  const { hub, settings } = useHub();
+  const brandName = settings.branding?.name || hub.name;
   const [draft, setDraft] = useState<StepDraft>(step);
   const days = Number.isFinite(draft.delay_days) ? draft.delay_days : 0;
   const fromName = draft.from_name?.trim() || null;
@@ -205,7 +209,7 @@ function StepDialog({ step, busy, onClose, onSave, onTest }: {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <Label htmlFor="step-from">From name <span className="font-normal text-muted-foreground">(optional)</span></Label>
-              <Input id="step-from" value={draft.from_name ?? ''} className="mt-1.5" placeholder="FutureLabs"
+              <Input id="step-from" value={draft.from_name ?? ''} className="mt-1.5" placeholder={brandName}
                 onChange={e => setDraft({ ...draft, from_name: e.target.value })} />
             </div>
             <div>

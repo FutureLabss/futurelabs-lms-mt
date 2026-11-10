@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Trash2, Upload, UserX } from 'lucide-react';
 import { toast } from 'sonner';
+import { hubLocale } from '@/lib/hubFormat';
 
 export function EmailContactsPanel() {
   const { data, loading, importContacts, removeContact, removeList } = useEmailContacts();
@@ -68,7 +69,7 @@ export function EmailContactsPanel() {
       </span>
     ) },
     { key: 'list_name', header: 'List' },
-    { key: 'created_at', header: 'Added', render: (r: EmailContact) => new Date(r.created_at).toLocaleDateString('en-NG') },
+    { key: 'created_at', header: 'Added', render: (r: EmailContact) => new Date(r.created_at).toLocaleDateString(hubLocale()) },
     { key: 'actions', header: '', render: (r: EmailContact) => (
       <Button size="icon" variant="ghost" className="h-7 w-7 text-destructive" aria-label={`Remove ${r.email}`}
         onClick={() => removeContact(r.id).then(() => toast.success('Removed')).catch(e => toast.error(e.message))}>
@@ -80,7 +81,7 @@ export function EmailContactsPanel() {
   const suppressionColumns = useMemo(() => [
     { key: 'normalized_email', header: 'Email' },
     { key: 'reason', header: 'Reason', render: (r: EmailSuppression) => <span className="capitalize">{r.reason}</span> },
-    { key: 'created_at', header: 'Since', render: (r: EmailSuppression) => new Date(r.created_at).toLocaleDateString('en-NG') },
+    { key: 'created_at', header: 'Since', render: (r: EmailSuppression) => new Date(r.created_at).toLocaleDateString(hubLocale()) },
   ], []);
 
   return (

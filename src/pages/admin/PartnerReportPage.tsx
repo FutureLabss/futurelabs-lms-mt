@@ -15,8 +15,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { formatMoney, hubLocale, currencySymbol } from '@/lib/hubFormat';
 
-type Kind = 'count' | 'percent' | 'naira' | 'text';
+type Kind = 'count' | 'percent' | 'money' | 'text';
 
 interface Field {
   col: string;
@@ -42,8 +43,8 @@ const STATUS_LABELS: Record<TrainingStatus, string> = {
 
 const MANUAL = 'Not tracked in the LMS. Enter it by hand.';
 
-const naira = (v: number) => `₦${Number(v).toLocaleString('en-NG', { maximumFractionDigits: 0 })}`;
-const date = (iso: string) => new Date(iso).toLocaleDateString('en-NG');
+const money = (v: number) => `${formatMoney(v)}`;
+const date = (iso: string) => new Date(iso).toLocaleDateString(hubLocale());
 const pctText = (v: number | null) => (v === null ? 'n/a' : `${v}%`);
 
 function buildFields(r: PartnerReportResult, hub: { name: string; contact_email: string | null } | null): Field[] {
@@ -52,7 +53,7 @@ function buildFields(r: PartnerReportResult, hub: { name: string; contact_email:
   const staffHint = r.newStaff.length
     ? ` Staff records added this quarter: ${r.newStaff.map(s => `${s.full_name} (${s.role_title ?? 'no title'})`).join(', ')}. The LMS doesn't record whether a role is full-time or part-time, or the real hire date.`
     : ' No staff records were added this quarter.';
-  const sponsorLines = r.sponsorIncome.map(s => `${s.name} ${naira(s.amount)}`).join(' · ');
+  const sponsorLines = r.sponsorIncome.map(s => `${s.name} ${money(s.amount)}`).join(' · ');
 
   return [
     { col: 'B', question: 'Name of Partner Organization', kind: 'text', value: hub?.name?.toUpperCase() ?? '', note: 'Hub name.' },
@@ -116,14 +117,14 @@ function buildFields(r: PartnerReportResult, hub: { name: string; contact_email:
     {
       col: 'L',
       question: 'In this quarter, what is the ADDITIONAL amount of income generated from paid skills training from individuals (trainee payment including partial and full payment)',
-      kind: 'naira',
+      kind: 'money',
       value: r.tuitionIncome,
       note: `Tuition received this quarter (paid installments and payments, cancelled invoices excluded, bank date used where reconciled), the same basis as the Finance Dashboard.${partial} By sponsor: ${sponsorLines || 'none'}.`,
     },
     {
       col: 'M',
       question: 'In THIS QUARTER, how much NEW external funding have you leveraged from other partners and donors to provide skills training?',
-      kind: 'naira',
+      kind: 'money',
       value: r.externalFunding,
       note: 'Suggested figure: tuition received this quarter for enrollments linked to a sponsor organization other than PIND. Check it before submitting, because some sponsor records (such as "Intern") aren\'t external funders.',
     },
@@ -137,7 +138,7 @@ function buildFields(r: PartnerReportResult, hub: { name: string; contact_email:
     {
       col: 'O',
       question: 'What is the average cost of your skills training?',
-      kind: 'naira',
+      kind: 'money',
       value: r.averageCost,
       note: `Average invoiced total of enrollments created in ${y}, excluding free and cancelled ones.`,
     },
@@ -148,7 +149,7 @@ function buildFields(r: PartnerReportResult, hub: { name: string; contact_email:
       question: 'By what % did the income of your organization increase THIS QUARTER compare to the LAST QUARTER, If at all?',
       kind: 'percent',
       value: r.incomeChangePct,
-      note: `Tuition + other income: ${naira(r.tuitionIncome + r.otherIncome)} this quarter vs ${naira(r.tuitionIncomePrev + r.otherIncomePrev)} last quarter. A negative figure means income fell.${partial}`,
+      note: `Tuition + other income: ${money(r.tuitionIncome + r.otherIncome)} this quarter vs ${money(r.tuitionIncomePrev + r.otherIncomePrev)} last quarter. A negative figure means income fell.${partial}`,
     },
     { col: 'S', question: 'What is the number of trained persons by your organization that are NEWLY linked to diverse forms of employment, THIS QUARTER?', kind: 'count', note: MANUAL },
     { col: 'T', question: 'What is the number of trained persons by your organization that are NEWLY linked to waged employment, THIS QUARTER?', kind: 'count', note: MANUAL },
@@ -167,7 +168,7 @@ function buildFields(r: PartnerReportResult, hub: { name: string; contact_email:
 
 function toCell(kind: Kind, raw: string): string | number {
   if (kind === 'text' || raw.trim() === '') return raw;
-  const n = Number(raw.replace(/[₦,%\s]/g, ''));
+  const n = Number(raw.replace(/[^\d.-]/g, ''));
   return Number.isFinite(n) ? n : raw;
 }
 
@@ -181,8 +182,8 @@ function readOverrides(key: string): Record<string, string> {
 
 export default function PartnerReportPage() {
   const navigate = useNavigate();
-  const { hub, hasRole } = useHub();
-  const hubId = hub.id;
+  const { hub: currentHub, hasRole } = useHub();
+  const hubId = currentHub.id;
   const isAdmin = hasRole('owner', 'admin');
   const isOwner = hasRole('owner');
   const now = new Date();
@@ -328,7 +329,7 @@ export default function PartnerReportPage() {
                         <Textarea rows={2} value={answer(f)} onChange={e => setOverride(f.col, e.target.value)} />
                       ) : (
                         <div className="flex items-center gap-2">
-                          {f.kind === 'naira' && <span className="text-sm text-muted-foreground">₦</span>}
+                          {f.kind === 'money' && <span className="text-sm text-muted-foreground">{currencySymbol()}</span>}
                           <Input inputMode="decimal" value={answer(f)} onChange={e => setOverride(f.col, e.target.value)} />
                           {f.kind === 'percent' && <span className="text-sm text-muted-foreground">%</span>}
                         </div>
@@ -403,8 +404,8 @@ export default function PartnerReportPage() {
             <CardHeader>
               <CardTitle>Income this quarter</CardTitle>
               <CardDescription>
-                Tuition {naira(report.tuitionIncome)} + other income {naira(report.otherIncome)}. Last quarter:{' '}
-                {naira(report.tuitionIncomePrev)} + {naira(report.otherIncomePrev)}. Change {pctText(report.incomeChangePct)}.
+                Tuition {money(report.tuitionIncome)} + other income {money(report.otherIncome)}. Last quarter:{' '}
+                {money(report.tuitionIncomePrev)} + {money(report.otherIncomePrev)}. Change {pctText(report.incomeChangePct)}.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -415,7 +416,7 @@ export default function PartnerReportPage() {
                   {report.sponsorIncome.map(s => (
                     <li key={s.name} className="flex justify-between py-2">
                       <span>{s.name}</span>
-                      <span className="font-medium tabular-nums">{naira(s.amount)}</span>
+                      <span className="font-medium tabular-nums">{money(s.amount)}</span>
                     </li>
                   ))}
                 </ul>

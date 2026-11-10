@@ -13,6 +13,7 @@ import { Progress } from '@/components/ui/progress';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { toast } from 'sonner';
 import { AlertTriangle, CheckCircle2, ClipboardList, Save, UserCircle } from 'lucide-react';
+import { formatMoney, hubLocale } from '@/lib/hubFormat';
 
 const SOCIAL_MEDIA_DOMAINS = ['linkedin.com', 'twitter.com', 'x.com', 'instagram.com', 'facebook.com', 'tiktok.com', 'github.com', 'youtube.com', 'threads.net'];
 
@@ -267,13 +268,13 @@ export default function ProfilePage() {
                 <div>
                   <p className="font-medium">{enrollment.programs?.program_name || 'Program'}</p>
                   <p className="text-sm text-muted-foreground">
-                    {enrollment.cohorts?.cohort_label || 'No cohort assigned'} · Enrolled {new Date(enrollment.created_at).toLocaleDateString('en-NG')}
+                    {enrollment.cohorts?.cohort_label || 'No cohort assigned'} · Enrolled {new Date(enrollment.created_at).toLocaleDateString(hubLocale())}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <StatusBadge status={enrollment.enrollment_status} />
                   <Badge variant="outline">
-                    Balance ₦{Number(enrollment.outstanding_balance || 0).toLocaleString('en-NG')}
+                    Balance {formatMoney(enrollment.outstanding_balance || 0)}
                   </Badge>
                 </div>
               </div>

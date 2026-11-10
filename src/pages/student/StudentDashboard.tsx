@@ -33,10 +33,12 @@ import { enrichSchedules, SCHEDULE_COLUMNS } from '@/hooks/useSchedules';
 import { StudentCertificatesCard } from '@/components/certificates/StudentCertificatesCard';
 import { usePausedAccess } from '@/hooks/usePausedAccess';
 import { AccessPausedBanner } from '@/components/payments/AccessPaused';
+import { formatMoney, hubLocale } from '@/lib/hubFormat';
+import { useHubSettings } from '@/hubs/HubProvider';
 
-const formatCurrency = (val: number) => `₦${val.toLocaleString('en-NG')}`;
+const formatCurrency = (val: number) => `${formatMoney(val)}`;
 const formatDate = (date?: string | null) => date
-  ? new Date(`${date}T00:00:00`).toLocaleDateString('en-NG', { month: 'short', day: 'numeric', year: 'numeric' })
+  ? new Date(`${date}T00:00:00`).toLocaleDateString(hubLocale(), { month: 'short', day: 'numeric', year: 'numeric' })
   : null;
 
 const withTimeout = async <T,>(request: PromiseLike<T>, fallback: T, label: string): Promise<T> => {
@@ -56,6 +58,7 @@ const withTimeout = async <T,>(request: PromiseLike<T>, fallback: T, label: stri
 };
 
 export default function StudentDashboard() {
+  const supportEmail = useHubSettings().branding?.contact_email;
   const { user } = useAuth();
   const navigate = useNavigate();
   const { data: pausedAccess } = usePausedAccess();
@@ -352,7 +355,7 @@ export default function StudentDashboard() {
               <p className="font-semibold">{nextSchedule.lessons?.title || nextSchedule.title || 'Scheduled session'}</p>
               <p className="text-sm text-muted-foreground flex items-center gap-1.5">
                 <Clock className="h-3.5 w-3.5" />
-                {new Date(nextSchedule.scheduled_date + 'T00:00:00').toLocaleDateString('en-NG', { weekday: 'short', month: 'short', day: 'numeric' })}
+                {new Date(nextSchedule.scheduled_date + 'T00:00:00').toLocaleDateString(hubLocale(), { weekday: 'short', month: 'short', day: 'numeric' })}
                 {' · '}
                 {nextSchedule.start_time} - {nextSchedule.end_time}
               </p>
@@ -501,11 +504,13 @@ export default function StudentDashboard() {
             <HelpCircle className="h-5 w-5 text-primary" />
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Button asChild variant="outline" className="justify-start">
-              <a href="mailto:support@futurelabs.ng?subject=Student%20support%20request">
-                <Mail className="mr-2 h-4 w-4" /> Email Support
-              </a>
-            </Button>
+            {supportEmail && (
+              <Button asChild variant="outline" className="justify-start">
+                <a href={`mailto:${supportEmail}?subject=Student%20support%20request`}>
+                  <Mail className="mr-2 h-4 w-4" /> Email Support
+                </a>
+              </Button>
+            )}
             <Button variant="outline" className="justify-start" onClick={() => navigate('/profile')}>
               <UserCircle className="mr-2 h-4 w-4" /> Update Profile
             </Button>

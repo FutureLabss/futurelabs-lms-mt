@@ -75,7 +75,9 @@ describe('CertificateView', () => {
     code: 'AB12C-9F00D', student_name: 'Ada Obi', program_name: 'Web Development', cohort_label: 'Cohort 3',
     completed_on: '2026-10-25', issued_at: '2026-10-28T09:00:00Z', issued_by_name: null, hub_name: 'FutureLabs',
     hub_logo_url: null, revoked: false, revoked_at: null,
+    signatory_name: 'Udim Manasseh', signatory_title: 'Founder FutureLabs', signature_url: null, accent_color: '#F57F20',
   };
+
 
   it('prints the name, programme, date and verification code', () => {
     render(<CertificateView cert={cert} verifyUrl="https://admin.futurelabs.ng/certificate/AB12C-9F00D" />);

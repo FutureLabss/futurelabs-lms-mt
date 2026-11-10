@@ -9,9 +9,11 @@ import {
 } from '@/components/ui/alert-dialog';
 import { CalendarSync as CalendarSyncIcon, Copy, Download, ExternalLink, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
+import { useHub } from '@/hubs/HubProvider';
 
 export function CalendarSyncPanel({ active = true }: { active?: boolean }) {
   const { data: urls, loading, error, rotate } = useCalendarFeed(active);
+  const { hub } = useHub();
   const [confirmRotate, setConfirmRotate] = useState(false);
   const [rotating, setRotating] = useState(false);
 
@@ -66,7 +68,7 @@ export function CalendarSyncPanel({ active = true }: { active?: boolean }) {
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
         <Button asChild variant="ghost" size="sm">
-          <a href={urls.https} download="futurelabs.ics"><Download className="mr-1.5 h-3.5 w-3.5" />Download .ics (one-off, won't update)</a>
+          <a href={urls.https} download={`${hub.slug}.ics`}><Download className="mr-1.5 h-3.5 w-3.5" />Download .ics (one-off, won't update)</a>
         </Button>
         <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => setConfirmRotate(true)}>
           <RefreshCw className="mr-1.5 h-3.5 w-3.5" />Reset link
@@ -92,6 +94,7 @@ export function CalendarSyncPanel({ active = true }: { active?: boolean }) {
 
 export function CalendarSyncButton() {
   const [open, setOpen] = useState(false);
+  const { hub, settings } = useHub();
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
@@ -100,7 +103,7 @@ export function CalendarSyncButton() {
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle>Sync classes to your calendar</DialogTitle>
-          <DialogDescription>Your personal, auto-updating FutureLabs calendar.</DialogDescription>
+          <DialogDescription>Your personal, auto-updating {settings.branding?.name || hub.name} calendar.</DialogDescription>
         </DialogHeader>
         <CalendarSyncPanel active={open} />
       </DialogContent>

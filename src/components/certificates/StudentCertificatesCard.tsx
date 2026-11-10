@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/hooks/useAuth';
 import { Award } from 'lucide-react';
+import { hubLocale } from '@/lib/hubFormat';
 
 interface MyCertificate {
   id: string;
@@ -39,7 +40,7 @@ export function StudentCertificatesCard() {
           <li key={c.id} className="flex items-center justify-between gap-3 py-2">
             <div>
               <p className="font-medium">{c.program_name}</p>
-              <p className="text-xs text-muted-foreground">Issued {new Date(c.issued_at).toLocaleDateString('en-NG')} · ID {c.code}</p>
+              <p className="text-xs text-muted-foreground">Issued {new Date(c.issued_at).toLocaleDateString(hubLocale())} · ID {c.code}</p>
             </div>
             <Link to={`/certificate/${c.code}`} className="text-sm font-medium text-primary hover:underline">View & download</Link>
           </li>

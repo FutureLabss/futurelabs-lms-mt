@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { CheckCircle2, LogOut, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
+import { formatMoney, hubLocale } from '@/lib/hubFormat';
 
 interface Choice {
   first_name: string;
@@ -20,7 +21,7 @@ interface Choice {
   outstanding: number;
 }
 
-const money = (n: number) => `₦${Number(n).toLocaleString('en-NG', { maximumFractionDigits: 0 })}`;
+const money = (n: number) => `${formatMoney(n)}`;
 
 // Public, from the link in the "we've missed you" message: the student chooses to
 // rejoin the next cohort or withdraw. The token in the link is the only credential.
@@ -43,9 +44,9 @@ export default function ReconnectPage() {
   if (isLoading) return <div className="flex min-h-screen items-center justify-center"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" /></div>;
   if (!data) return <div className="flex min-h-screen items-center justify-center p-6 text-center text-muted-foreground">This link isn't valid. Please contact the front desk.</div>;
 
-  const hub = data.hub_name || 'FutureLabs';
+  const hub = data.hub_name || 'your training centre';
   const next = data.next_cohort_label
-    ? `${data.next_cohort_label}${data.next_cohort_start ? `, starting ${new Date(`${data.next_cohort_start}T00:00:00`).toLocaleDateString('en-NG', { day: 'numeric', month: 'long' })}` : ''}`
+    ? `${data.next_cohort_label}${data.next_cohort_start ? `, starting ${new Date(`${data.next_cohort_start}T00:00:00`).toLocaleDateString(hubLocale(), { day: 'numeric', month: 'long' })}` : ''}`
     : 'the next cohort, as soon as it opens';
   const status = done ?? data.status;
 

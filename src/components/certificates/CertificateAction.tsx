@@ -11,6 +11,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Award, ChevronDown, Clock } from 'lucide-react';
 import { toast } from 'sonner';
+import { formatMoney, hubLocale } from '@/lib/hubFormat';
 
 interface Props {
   enrollmentId: string;
@@ -19,7 +20,7 @@ interface Props {
   certs: ReturnType<typeof useCertificates>;
 }
 
-const money = (n: number) => `₦${Number(n).toLocaleString('en-NG', { maximumFractionDigits: 0 })}`;
+const money = (n: number) => `${formatMoney(n)}`;
 
 // One student's certificate: request it (tutor, training manager, hub admin), issue
 // it (CEO or training manager), or view / resend / revoke an issued one. Fees must be
@@ -49,7 +50,7 @@ export function CertificateAction({ enrollmentId, studentName, programName, cert
           <DropdownMenuTrigger asChild>
             <Button size="sm" variant="ghost" className="h-auto gap-1 px-2 py-1">
               <Badge variant="outline" className="bg-success/15 text-success border-success/30">
-                <Award className="mr-1 h-3.5 w-3.5" />Issued {new Date(state.issued_at!).toLocaleDateString('en-NG')}
+                <Award className="mr-1 h-3.5 w-3.5" />Issued {new Date(state.issued_at!).toLocaleDateString(hubLocale())}
               </Badge>
               <ChevronDown className="h-3.5 w-3.5" />
             </Button>

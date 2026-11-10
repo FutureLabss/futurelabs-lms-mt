@@ -2,9 +2,10 @@ import { useMemo } from 'react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Legend, CartesianGrid } from 'recharts';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { FinanceRow } from '@/hooks/useFinanceSummary';
+import { formatMoney, hubLocale, currencySymbol } from '@/lib/hubFormat';
 
-const fmt = (val: number) => `₦${Number(val || 0).toLocaleString('en-NG', { maximumFractionDigits: 0 })}`;
-const fmtMonth = (iso: string) => new Date(iso).toLocaleDateString('en-NG', { month: 'short', year: 'numeric' });
+const fmt = (val: number) => `${formatMoney(val || 0)}`;
+const fmtMonth = (iso: string) => new Date(iso).toLocaleDateString(hubLocale(), { month: 'short', year: 'numeric' });
 
 interface Props {
   rows: FinanceRow[];
@@ -36,7 +37,7 @@ export function FinanceChart({ rows, loading }: Props) {
               <BarChart data={data}>
                 <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
                 <XAxis dataKey="month" tick={{ fontSize: 12 }} />
-                <YAxis tick={{ fontSize: 12 }} tickFormatter={v => `₦${(v / 1000).toFixed(0)}k`} />
+                <YAxis tick={{ fontSize: 12 }} tickFormatter={v => `${currencySymbol()}${(v / 1000).toFixed(0)}k`} />
                 <Tooltip formatter={(v: number) => fmt(v)} />
                 <Legend />
                 <Bar dataKey="Revenue" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />

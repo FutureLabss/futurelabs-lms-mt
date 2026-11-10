@@ -13,6 +13,7 @@ import { Download, Users, FileText, CreditCard, TrendingUp, ClipboardList } from
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts';
+import { formatMoney, hubLocale, currencySymbol } from '@/lib/hubFormat';
 
 const CHART_COLORS = [
   'hsl(250, 84%, 54%)',
@@ -179,7 +180,7 @@ export default function ReportsPage() {
     return { invoicedTotal, totalCollected, totalOutstanding: invoicedTotal - totalCollected, pieData, barData };
   }, [filtered]);
 
-  const formatCurrency = (val: number) => `₦${val.toLocaleString('en-NG')}`;
+  const formatCurrency = (val: number) => `${formatMoney(val)}`;
 
   const openExport = () => {
     setExportForm({ dateFrom: '', dateTo: '', format: 'csv' });
@@ -193,8 +194,8 @@ export default function ReportsPage() {
     // customFields and valueMap are loaded at page load — same pattern as EnrollmentsPage table
     const headers = [
       'Full Name', 'Email', 'Primary Phone Number', 'Program', 'Training Partner', 'Cohort',
-      'Organization', 'Status', 'Total Amount (₦)', 'Amount Paid (₦)',
-      'Outstanding (₦)', 'Enrolled Date',
+      'Organization', 'Status', `Total Amount (${currencySymbol()})`, `Amount Paid (${currencySymbol()})`,
+      `Outstanding (${currencySymbol()})`, 'Enrolled Date',
       ...customFields.filter(f => f.key !== 'profile_photo').map((f: any) => f.label),
     ];
 
@@ -212,7 +213,7 @@ export default function ReportsPage() {
         Number(e.total_amount),
         Number(e.amount_paid),
         Number(e.outstanding_balance),
-        e.created_at ? new Date(e.created_at).toLocaleDateString('en-NG') : '',
+        e.created_at ? new Date(e.created_at).toLocaleDateString(hubLocale()) : '',
         ...customFields.filter(f => f.key !== 'profile_photo').map((f: any) => cv[f.key] ?? ''),
       ];
     });

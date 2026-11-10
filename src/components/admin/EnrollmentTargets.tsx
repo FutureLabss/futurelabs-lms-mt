@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { toast } from 'sonner';
 import { Pencil, Plus, Trash2, Target } from 'lucide-react';
+import { hubLocale } from '@/lib/hubFormat';
 
 type Perf = {
   month: string;
@@ -19,7 +20,7 @@ type Perf = {
 };
 
 const formatMonth = (iso: string) =>
-  new Date(iso).toLocaleDateString('en-NG', { month: 'short', year: 'numeric' });
+  new Date(iso).toLocaleDateString(hubLocale(), { month: 'short', year: 'numeric' });
 
 const monthInputValue = (iso: string) => iso.slice(0, 7); // yyyy-mm
 

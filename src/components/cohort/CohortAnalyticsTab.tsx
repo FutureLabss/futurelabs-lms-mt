@@ -7,11 +7,12 @@ import { StatCard } from '@/components/shared/StatCard';
 import { Badge } from '@/components/ui/badge';
 import { Loader2, TrendingUp, DollarSign, CheckCircle, Users } from 'lucide-react';
 import { useCohortAnalytics } from '@/hooks/useCohortAnalytics';
+import { formatMoney } from '@/lib/hubFormat';
 
 const STUDENT_LIST_CAP = 50;
 
 const fmt = (val: number) =>
-  `₦${Number(val || 0).toLocaleString('en-NG', { maximumFractionDigits: 0 })}`;
+  `${formatMoney(val || 0)}`;
 
 const ENROLLMENT_ROWS = [
   { key: 'active_count',    label: 'Active',    bar: 'bg-success'           },

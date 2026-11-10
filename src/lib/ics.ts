@@ -5,6 +5,8 @@ export interface ICSEvent {
   endTime: string;
   location?: string | null;
   description?: string | null;
+  /** the event's hub; its slug names the UID domain */
+  hubSlug: string;
 }
 
 export function buildICSContent(event: ICSEvent): string {
@@ -28,12 +30,12 @@ export function buildICSContent(event: ICSEvent): string {
     'Z',
   ].join('');
 
-  const uid = `${Date.now()}-${Math.random().toString(36).slice(2)}@futurelabs-lms`;
+  const uid = `${Date.now()}-${Math.random().toString(36).slice(2)}@${event.hubSlug}-lms`;
 
   const lines: string[] = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//FutureLabs LMS//EN',
+    'PRODID:-//LMS//EN',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
     'BEGIN:VEVENT',

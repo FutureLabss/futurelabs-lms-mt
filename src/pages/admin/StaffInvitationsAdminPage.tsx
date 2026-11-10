@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { Mail, CheckCircle2, XCircle, Clock, ShieldCheck, Loader2 } from 'lucide-react';
+import { hubLocale } from '@/lib/hubFormat';
 
 export default function StaffInvitationsAdminPage() {
   const [invitations, setInvitations] = useState<any[]>([]);
@@ -118,9 +119,9 @@ export default function StaffInvitationsAdminPage() {
     }},
     { key: 'dates', header: 'Dates', render: (r: any) => (
       <div className="text-xs">
-        <p>Sent: {new Date(r.created_at).toLocaleDateString('en-NG')}</p>
-        {r.status === 'pending' && <p className="text-muted-foreground">Expires: {new Date(r.expires_at).toLocaleDateString('en-NG')}</p>}
-        {r.status === 'accepted' && <p className="text-success">Accepted: {new Date(r.accepted_at).toLocaleDateString('en-NG')}</p>}
+        <p>Sent: {new Date(r.created_at).toLocaleDateString(hubLocale())}</p>
+        {r.status === 'pending' && <p className="text-muted-foreground">Expires: {new Date(r.expires_at).toLocaleDateString(hubLocale())}</p>}
+        {r.status === 'accepted' && <p className="text-success">Accepted: {new Date(r.accepted_at).toLocaleDateString(hubLocale())}</p>}
       </div>
     )},
     { key: 'actions', header: '', render: (r: any) => (

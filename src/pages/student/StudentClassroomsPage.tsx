@@ -10,6 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import { supabase } from '@/lib/supabase';
 import { enrichSchedules, SCHEDULE_COLUMNS } from '@/hooks/useSchedules';
 import { BookOpen, Calendar, Clock, MapPin, ArrowRight, Loader2, Layers } from 'lucide-react';
+import { hubLocale } from '@/lib/hubFormat';
 
 export default function StudentClassroomsPage() {
   const navigate = useNavigate();
@@ -128,7 +129,7 @@ export default function StudentClassroomsPage() {
                       <p className="text-sm font-medium">{nextSchedule.lessons?.title || nextSchedule.title || 'Scheduled session'}</p>
                       <p className="text-xs text-muted-foreground flex items-center gap-1 mt-1">
                         <Clock className="h-3 w-3" />
-                        {new Date(nextSchedule.scheduled_date + 'T00:00:00').toLocaleDateString('en-NG', { weekday: 'short', month: 'short', day: 'numeric' })}
+                        {new Date(nextSchedule.scheduled_date + 'T00:00:00').toLocaleDateString(hubLocale(), { weekday: 'short', month: 'short', day: 'numeric' })}
                         {' · '}
                         {nextSchedule.start_time} - {nextSchedule.end_time}
                       </p>

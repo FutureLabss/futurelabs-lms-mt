@@ -15,11 +15,13 @@ import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { ArrowLeft, CreditCard, Building2, Upload, Copy, Check, AlertTriangle, CheckCircle2, ExternalLink } from 'lucide-react';
 import { toast } from 'sonner';
-import { PAYMENT_BANK } from '@/lib/siteConfig';
+import { useHubSettings } from '@/hubs/HubProvider';
+import { formatMoney, hubLocale, currencySymbol } from '@/lib/hubFormat';
 
 export default function StudentInvoiceDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const bank = useHubSettings().payment_bank;
   const [searchParams, setSearchParams] = useSearchParams();
   const autoPayTriggered = useRef(false);
   const { user } = useAuth();
@@ -78,7 +80,7 @@ export default function StudentInvoiceDetailPage() {
     }
   }, [invoice, loading, installments, searchParams]);
 
-  const formatCurrency = (val: number) => `₦${Number(val).toLocaleString('en-NG')}`;
+  const formatCurrency = (val: number) => `${formatMoney(val)}`;
 
   const installmentPaid = installments.filter(i => i.status === 'paid').reduce((s, i) => s + Number(i.amount), 0);
   const paymentPaid = payments.reduce((s, payment) => s + Number(payment.amount || 0), 0);
@@ -150,7 +152,8 @@ export default function StudentInvoiceDetailPage() {
   };
 
   const copyAccount = () => {
-    navigator.clipboard.writeText(PAYMENT_BANK.account);
+    if (!bank) return;
+    navigator.clipboard.writeText(bank.account_number);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -208,7 +211,7 @@ export default function StudentInvoiceDetailPage() {
           <div className="rounded-lg border border-border px-3 py-2">
             <p className="text-xs text-muted-foreground">Next Due</p>
             <p className="text-sm font-medium">
-              {nextInstallment ? `${formatCurrency(Number(nextInstallment.amount))} · ${new Date(`${nextInstallment.due_date}T00:00:00`).toLocaleDateString('en-NG')}` : 'No due installment'}
+              {nextInstallment ? `${formatCurrency(Number(nextInstallment.amount))} · ${new Date(`${nextInstallment.due_date}T00:00:00`).toLocaleDateString(hubLocale())}` : 'No due installment'}
             </p>
           </div>
           <div className="rounded-lg border border-border px-3 py-2">
@@ -237,7 +240,7 @@ export default function StudentInvoiceDetailPage() {
           <h3 className="font-heading font-semibold mb-1">Pay this invoice</h3>
           <p className="text-sm text-muted-foreground mb-4">
             {nextInstallment
-              ? `Next installment: ${formatCurrency(defaultPayAmount)} due ${new Date(nextInstallment.due_date).toLocaleDateString('en-NG')}`
+              ? `Next installment: ${formatCurrency(defaultPayAmount)} due ${new Date(nextInstallment.due_date).toLocaleDateString(hubLocale())}`
               : `Outstanding balance: ${formatCurrency(outstanding)}`}
           </p>
 
@@ -256,20 +259,24 @@ export default function StudentInvoiceDetailPage() {
               </Button>
             </TabsContent>
             <TabsContent value="bank" className="mt-4">
+              {bank ? (
               <div className="bg-muted/50 rounded-lg p-4 mb-4">
                 <p className="text-xs text-muted-foreground uppercase tracking-wide mb-2">Send transfer to</p>
                 <div className="space-y-1 text-sm">
-                  <div className="flex justify-between"><span className="text-muted-foreground">Account name</span><span className="font-medium">Future Labs Ltd</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">Account name</span><span className="font-medium">{bank.account_name}</span></div>
                   <div className="flex justify-between items-center">
                     <span className="text-muted-foreground">Account number</span>
                     <button onClick={copyAccount} className="font-mono font-semibold flex items-center gap-2 hover:text-primary">
-                      {PAYMENT_BANK.account} {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                      {bank.account_number} {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                     </button>
                   </div>
-                  <div className="flex justify-between"><span className="text-muted-foreground">Bank</span><span className="font-medium">{PAYMENT_BANK.name}</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">Bank</span><span className="font-medium">{bank.bank}</span></div>
                 </div>
                 <p className="text-xs text-muted-foreground mt-3">After transferring, upload your receipt below. Your payment will be credited once verified by an admin.</p>
               </div>
+              ) : (
+                <p className="text-sm text-muted-foreground mb-4">Ask the front desk for the account to transfer to, then upload your receipt below.</p>
+              )}
               <Button onClick={() => openBankDialog(defaultPayAmount, nextInstallment?.id)}>
                 <Upload className="h-4 w-4 mr-2" /> Upload payment receipt
               </Button>
@@ -341,7 +348,7 @@ export default function StudentInvoiceDetailPage() {
                 <span className="text-sm text-muted-foreground w-6">{i + 1}.</span>
                 <div>
                   <p className="font-medium">{formatCurrency(Number(inst.amount))}</p>
-                  <p className="text-sm text-muted-foreground">Due {new Date(inst.due_date).toLocaleDateString('en-NG')}</p>
+                  <p className="text-sm text-muted-foreground">Due {new Date(inst.due_date).toLocaleDateString(hubLocale())}</p>
                 </div>
               </div>
               <div className="flex items-center gap-3">
@@ -365,7 +372,7 @@ export default function StudentInvoiceDetailPage() {
           <DialogHeader><DialogTitle>Submit bank transfer</DialogTitle></DialogHeader>
           <div className="space-y-4 mt-2">
             <div>
-              <Label>Amount paid (₦) *</Label>
+              <Label>Amount paid ({currencySymbol()}) *</Label>
               <Input type="number" step="0.01" value={bankForm.amount} onChange={e => setBankForm({ ...bankForm, amount: e.target.value })} className="mt-1.5" />
             </div>
             <div>

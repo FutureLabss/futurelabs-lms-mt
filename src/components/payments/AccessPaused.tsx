@@ -3,8 +3,9 @@ import type { PausedEnrollment } from '@/hooks/usePausedAccess';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Lock } from 'lucide-react';
+import { formatMoney } from '@/lib/hubFormat';
 
-const money = (n: number) => `₦${Number(n).toLocaleString('en-NG', { maximumFractionDigits: 0 })}`;
+const money = (n: number) => `${formatMoney(n)}`;
 const days = (due: string) => Math.max(0, Math.floor((Date.now() - new Date(`${due}T00:00:00`).getTime()) / 86_400_000));
 
 // Shown instead of the classroom when access is paused for an overdue payment.

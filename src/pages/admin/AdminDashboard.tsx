@@ -9,8 +9,9 @@ import { DataTable } from '@/components/shared/DataTable';
 import { FileText, Users, CreditCard, AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useNavigate } from 'react-router-dom';
+import { formatMoney } from '@/lib/hubFormat';
 
-const formatCurrency = (val: number) => `₦${val.toLocaleString('en-NG', { minimumFractionDigits: 0 })}`;
+const formatCurrency = (val: number) => `${formatMoney(val)}`;
 
 const RECENT_COLS = 'id, full_name, email, total_amount, amount_paid, enrollment_status, first_payment_date';
 

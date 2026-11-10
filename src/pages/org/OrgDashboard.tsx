@@ -3,8 +3,9 @@ import { useOrgEnrollments } from '@/hooks/useOrgEnrollments';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { StatCard } from '@/components/shared/StatCard';
 import { Users, GraduationCap, CreditCard } from 'lucide-react';
+import { formatMoney } from '@/lib/hubFormat';
 
-const formatCurrency = (val: number) => `₦${val.toLocaleString('en-NG')}`;
+const formatCurrency = (val: number) => `${formatMoney(val)}`;
 
 export default function OrgDashboard() {
   const { enrollments, loading } = useOrgEnrollments();

@@ -21,6 +21,8 @@ import {
 } from '@/components/ui/alert-dialog';
 import { CalendarClock, FlaskConical, Save, Send, Undo2, Users } from 'lucide-react';
 import { toast } from 'sonner';
+import { useHub } from '@/hubs/HubProvider';
+import { hubLocale } from '@/lib/hubFormat';
 
 const STATUS_COLOURS: Record<string, string> = {
   draft: 'bg-muted text-muted-foreground border-muted',
@@ -32,6 +34,8 @@ const STATUS_COLOURS: Record<string, string> = {
 };
 
 export function WeeklyDigestPanel() {
+  const { hub, settings: hubSettings } = useHub();
+  const brandName = hubSettings.branding?.name || hub.name;
   const { data, loading, saveSettings, saveDraft, schedule, unschedule, sendNow, sendTest } = useEmailDigest();
   const { data: contactData } = useEmailContacts();
   const { data: staff } = useStaffDirectory();
@@ -83,7 +87,7 @@ export function WeeklyDigestPanel() {
   const historyColumns = useMemo(() => [
     { key: 'subject', header: 'Subject', render: (r: Digest) => <span className="font-medium">{r.subject}</span> },
     { key: 'status', header: 'Status', render: (r: Digest) => <Badge variant="outline" className={`capitalize ${STATUS_COLOURS[r.status] || ''}`}>{r.status}</Badge> },
-    { key: 'when', header: 'Sent / due', render: (r: Digest) => r.sent_at ? new Date(r.sent_at).toLocaleString('en-NG', { dateStyle: 'medium', timeStyle: 'short' }) : r.scheduled_for ? formatDigestSlot(r.scheduled_for) : '—' },
+    { key: 'when', header: 'Sent / due', render: (r: Digest) => r.sent_at ? new Date(r.sent_at).toLocaleString(hubLocale(), { dateStyle: 'medium', timeStyle: 'short' }) : r.scheduled_for ? formatDigestSlot(r.scheduled_for) : '—' },
     { key: 'recipients', header: 'Delivered', render: (r: Digest) => r.status === 'sent' || r.status === 'sending'
       ? <span>{r.sent_count || (r.status === 'sending' ? '…' : 0)} / {r.recipient_count}{r.failed_count ? <span className="text-destructive"> · {r.failed_count} failed</span> : null}</span>
       : '—' },
@@ -112,7 +116,7 @@ export function WeeklyDigestPanel() {
           <CardContent className="space-y-4">
             <div>
               <Label>Subject</Label>
-              <Input value={subject} onChange={e => setSubject(e.target.value)} className="mt-1.5" placeholder="e.g. This week at FutureLabs: new cohorts and a free workshop" />
+              <Input value={subject} onChange={e => setSubject(e.target.value)} className="mt-1.5" placeholder={`e.g. This week at ${brandName}: new cohorts and a free workshop`} />
             </div>
             <div>
               <Label>Message</Label>
@@ -174,7 +178,7 @@ export function WeeklyDigestPanel() {
             <CardHeader>
               <CardTitle className="flex items-center justify-between text-base">
                 <span className="flex items-center gap-2"><Users className="h-4 w-4" />Audience</span>
-                {audience && <Badge variant="secondary">{audience.total.toLocaleString('en-NG')} people</Badge>}
+                {audience && <Badge variant="secondary">{audience.total.toLocaleString(hubLocale())} people</Badge>}
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-5">
@@ -231,7 +235,7 @@ export function WeeklyDigestPanel() {
           <AlertDialogHeader>
             <AlertDialogTitle>Send this digest now?</AlertDialogTitle>
             <AlertDialogDescription>
-              “{subject || 'Untitled'}” goes to {audience?.total.toLocaleString('en-NG') ?? 0} people right away, even if the weekly schedule is paused. This can’t be undone.
+              “{subject || 'Untitled'}” goes to {audience?.total.toLocaleString(hubLocale()) ?? 0} people right away, even if the weekly schedule is paused. This can’t be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

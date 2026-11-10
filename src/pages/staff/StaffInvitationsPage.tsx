@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
 import { Mail, CheckCircle2, XCircle, Clock } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { hubLocale } from '@/lib/hubFormat';
 
 export default function StaffInvitationsPage() {
   const { user } = useAuth();
@@ -91,8 +92,8 @@ export default function StaffInvitationsPage() {
                   {inv.status === 'revoked' && <Badge variant="destructive" className="bg-destructive/10 text-destructive"><XCircle className="h-3 w-3 mr-1"/> Revoked</Badge>}
                 </div>
                 <p className="text-xs text-muted-foreground mt-3">
-                  Sent {new Date(inv.created_at).toLocaleDateString('en-NG')}
-                  {inv.status === 'pending' && ` · Expires ${new Date(inv.expires_at).toLocaleDateString('en-NG')}`}
+                  Sent {new Date(inv.created_at).toLocaleDateString(hubLocale())}
+                  {inv.status === 'pending' && ` · Expires ${new Date(inv.expires_at).toLocaleDateString(hubLocale())}`}
                 </p>
               </div>
               
