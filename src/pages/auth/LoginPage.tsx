@@ -7,9 +7,12 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
+import { usePublicHub, platformName } from '@/hubs/usePublicHub';
+import { hubUrl, rootUrl } from '@/hubs/resolveHub';
 
-const FUTURELABS_HUB_ID = '00000000-0000-0000-0000-000000000001';
-
+// The same page serves the root domain (sign in, then pick a hub) and every hub
+// host (that hub's name, its programmes for "register interest", and password
+// reset links back to that hub).
 export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -23,13 +26,15 @@ export default function LoginPage() {
   const { signIn } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const nextPath = searchParams.get('next') || '/';
+  const { slug, displayName } = usePublicHub();
+  const nextPath = searchParams.get('next') || (slug ? '/' : '/hubs');
+  const title = displayName ?? platformName();
 
   useEffect(() => {
-    if (!isRegister || programs.length) return;
-    (supabase as any).from('programs').select('id, program_name').eq('active', true).eq('hub_id', FUTURELABS_HUB_ID)
-      .order('program_name').then(({ data }: { data: { id: string; program_name: string }[] | null }) => setPrograms(data || []));
-  }, [isRegister, programs.length]);
+    if (!isRegister || !slug || programs.length) return;
+    supabase.rpc('get_public_programs', { p_slug: slug })
+      .then(({ data }) => setPrograms((data as { id: string; program_name: string }[] | null) || []));
+  }, [isRegister, slug, programs.length]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -37,18 +42,18 @@ export default function LoginPage() {
     try {
       if (isForgot) {
         const { error } = await supabase.auth.resetPasswordForEmail(email, {
-          redirectTo: `https://admin.futurelabs.ng/reset-password`,
+          redirectTo: slug ? hubUrl(slug, '/reset-password') : rootUrl('/reset-password'),
         });
         if (error) throw error;
         toast.success('Password reset email sent! Check your inbox.');
         setIsForgot(false);
-      } else if (isRegister) {
+      } else if (isRegister && slug) {
         // Self-registration creates a CRM lead, not an account — the account is created from the
         // enrollment completion link once an admin converts the lead.
         const program = programs.find(p => p.id === programId);
         const { data, error } = await supabase.functions.invoke('capture-lead', {
           body: {
-            hub_slug: 'futurelabs',
+            hub_slug: slug,
             full_name: fullName,
             email,
             phone,
@@ -76,9 +81,7 @@ export default function LoginPage() {
     <div className="min-h-screen flex items-center justify-center bg-background p-4">
       <div className="w-full max-w-md animate-fade-in">
         <div className="text-center mb-8">
-          <h1 className="text-4xl font-heading font-bold tracking-tight">
-            <span className="text-primary">Future</span>Labs
-          </h1>
+          <h1 className="text-4xl font-heading font-bold tracking-tight text-primary">{title}</h1>
           <p className="text-muted-foreground mt-2">Invoicing & Enrollment System</p>
         </div>
 
@@ -138,18 +141,18 @@ export default function LoginPage() {
             </button>
           )}
 
-          <p className="text-sm text-center mt-4 text-muted-foreground">
-            {isForgot ? (
+          {isForgot ? (
+            <p className="text-sm text-center mt-4 text-muted-foreground">
               <button type="button" onClick={() => setIsForgot(false)} className="text-primary font-medium hover:underline">Back to Sign In</button>
-            ) : (
-              <>
-                {isRegister ? 'Already have an account?' : 'New to FutureLabs?'}{' '}
-                <button type="button" onClick={() => setIsRegister(!isRegister)} className="text-primary font-medium hover:underline">
-                  {isRegister ? 'Sign In' : 'Register interest'}
-                </button>
-              </>
-            )}
-          </p>
+            </p>
+          ) : slug ? (
+            <p className="text-sm text-center mt-4 text-muted-foreground">
+              {isRegister ? 'Already have an account?' : `New to ${title}?`}{' '}
+              <button type="button" onClick={() => setIsRegister(!isRegister)} className="text-primary font-medium hover:underline">
+                {isRegister ? 'Sign In' : 'Register interest'}
+              </button>
+            </p>
+          ) : null}
         </div>
       </div>
     </div>
