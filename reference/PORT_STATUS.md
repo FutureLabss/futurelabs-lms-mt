@@ -188,6 +188,14 @@ Other baseline objects
 - `/platform/hubs` (`src/pages/admin/HubsPage.tsx`): create hub, invite/resend owner, status, settings (brand, money, certificate) and secrets. The Supabase fetch wrapper now keeps an explicit `x-hub-id` on the root domain so this page can address one hub.
 - Not built: a settings page **inside** a hub for its owner (RLS already lets owners/admins update their `hub_settings` row; the reconciliation column is guarded). Follow-up if owners should edit branding themselves.
 
+## Checks (step 15)
+
+- `tsc --noEmit -p tsconfig.app.json`: 0 errors. `vitest`: 223 pass (11 skipped, unchanged). pgTAP: 296/296. Playwright: 14/14 against the local stack only (`playwright.config.ts` reads `supabase status` and refuses any non-loopback URL; Vite on port 8090, never reusing a server it did not start; `e2e/global-setup.ts` seeds two hubs).
+- New e2e `e2e/two-hubs.spec.ts`: one person, admin in two hubs, two tabs at once: each tab reads only its own host's hub, including after the other tab was used and after a reload; a person without membership is sent to the hub picker.
+- Bugs found while making checks pass: upsert conflict targets lacked `hub_id` (field values, assignment submissions, presentation grades, payroll runs: every unique key includes `hub_id` now, so those upserts would have failed); storage uploads did not start with `<hub_id>/` (every upload would have been refused by the 0014 policies; `hubStorageFolder()`); sponsors read their organisations from `organization_members` (not `profiles.organization_id`); tenant inserts pass the current `hub_id`.
+- Owner decisions (2026-11-10): the cohort Schedule/Announcements/Chat tabs are **removed** (their tables never existed, in production or here); the e2e "demo page renders" test is **deleted** with the demo page (decision 2).
+- Signed-out visitors to an unknown path on a hub host get a 404 instead of a login prompt; the login inputs carry `name` attributes.
+
 ## Open questions
 
 From step 13 (code works as described; these are policy calls):
@@ -216,7 +224,8 @@ From step 13 (code works as described; these are policy calls):
 
 ## Data-move notes (steps 16–18)
 
-- Old `profiles` keys on `user_id` (it also has its own `id`): 10_users must select `p.user_id`.
+- **Step 16 done:** `10_users.sql` and `20_hubs_memberships.sql` use the real old columns (`profiles.user_id`, `hub_members.hub_role`, `enrollments.user_id` with the hub from `programs.hub_id`), add memberships from `classroom_students`/`classroom_staff` for people with no `hub_members` row, and make each old superadmin the **owner** of their hub (decision 1) as well as a platform admin. Not executed: there is no copy of the old database locally (run.sh is yours to run on staging).
+- Old `profiles` keys on `user_id` (it also has its own `id`): 10_users selects `p.user_id`.
 - Old `enrollments.user_id` (not `student_user_id`), and old enrollments have no `hub_id`: take it from `programs.hub_id`.
 - Old `invoices` has no `amount_paid` / `issued_at`; 40 and 60 must use `enrollments.amount_paid` and the real columns.
 - Shared `custom_fields` (hub_id NULL): copy into every hub, repoint each hub's `field_values`.

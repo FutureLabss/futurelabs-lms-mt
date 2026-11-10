@@ -29,8 +29,11 @@ begin
                   on conflict do nothing', cols);
 end $$;
 
-insert into public.profiles (user_id, full_name, email, phone)
-select p.id, p.full_name, p.email, p.phone        -- ASSUMED old column names: check baseline_raw.sql
+-- Old profiles had their own id; user_id is the auth user (unique). Old
+-- profiles.organization_id becomes organization_members in the module that loads
+-- organizations (it needs the organization rows first).
+insert into public.profiles (user_id, full_name, email, phone, updated_at)
+select p.user_id, p.full_name, p.email, p.phone, p.updated_at
 from old_public.profiles p
 on conflict (user_id) do nothing;
 
