@@ -8,8 +8,11 @@
 -- confirm_bank_match, never guessed; matching is never automatic.
 -- * bank_accounts is NEW: the accounts a hub reconciles. bank_transactions has a
 --   composite FK to it, so a statement can only land in the hub that registered
---   the account. A hub with no accounts simply has nothing to import; nothing here
---   decides which hubs use reconciliation.
+--   the account.
+-- * Which hubs reconcile is a per-hub switch (owner decision 2026-11-10):
+--   hub_settings.bank_reconciliation_enabled, off by default, changed only by a
+--   platform admin (or service role). Off: the ledger is invisible and the
+--   reconciliation RPCs refuse. The existing hub is switched on in the data move.
 -- * Natural key is now (hub_id, account_number, transaction_ref).
 -- * suggest_bank_matches / unreconciled_bank_credits had no role check. Students
 --   had no hub membership in the old system, so it did not matter; here they do,
@@ -81,22 +84,58 @@ create index payments_bank_transaction_idx on public.payments (hub_id, bank_tran
   where bank_transaction_id is not null;
 
 -- -----------------------------------------------------------------------------
--- RLS: owners/admins read; the owner (old superadmin) writes
+-- Per-hub switch
+-- -----------------------------------------------------------------------------
+alter table public.hub_settings
+  add column bank_reconciliation_enabled boolean not null default false;
+
+create or replace function public.bank_reconciliation_enabled() returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce((select s.bank_reconciliation_enabled from hub_settings s
+                   where s.hub_id = current_hub_id()), false);
+$$;
+
+-- Owners/admins may update their hub_settings row, but not this column.
+create or replace function public.guard_bank_reconciliation_switch() returns trigger
+language plpgsql set search_path = public as $$
+begin
+  if new.bank_reconciliation_enabled is distinct from
+       (case when tg_op = 'UPDATE' then old.bank_reconciliation_enabled else false end)
+     and current_user in ('authenticated', 'anon')
+     and not is_platform_admin() then
+    raise exception 'Only a platform admin can switch bank reconciliation on or off';
+  end if;
+  return new;
+end $$;
+
+create trigger trg_guard_bank_reconciliation_switch
+  before insert or update of bank_reconciliation_enabled on public.hub_settings
+  for each row execute function public.guard_bank_reconciliation_switch();
+
+-- -----------------------------------------------------------------------------
+-- RLS: owners/admins read; the owner (old superadmin) writes; only while the
+-- hub's switch is on
 -- -----------------------------------------------------------------------------
 alter table public.bank_accounts     enable row level security;
 alter table public.bank_transactions enable row level security;
 
 create policy "Hub admins read bank accounts" on public.bank_accounts for select
-  using (hub_id = (select current_hub_id()) and (select has_any_hub_role('{owner,admin}')));
+  using (hub_id = (select current_hub_id()) and (select has_any_hub_role('{owner,admin}'))
+         and (select bank_reconciliation_enabled()));
 create policy "Hub owner manages bank accounts" on public.bank_accounts for all
-  using (hub_id = (select current_hub_id()) and (select has_hub_role('owner')))
-  with check (hub_id = (select current_hub_id()) and (select has_hub_role('owner')));
+  using (hub_id = (select current_hub_id()) and (select has_hub_role('owner'))
+         and (select bank_reconciliation_enabled()))
+  with check (hub_id = (select current_hub_id()) and (select has_hub_role('owner'))
+              and (select bank_reconciliation_enabled()));
 
 create policy "Hub admins read bank transactions" on public.bank_transactions for select
-  using (hub_id = (select current_hub_id()) and (select has_any_hub_role('{owner,admin}')));
+  using (hub_id = (select current_hub_id()) and (select has_any_hub_role('{owner,admin}'))
+         and (select bank_reconciliation_enabled()));
 create policy "Hub owner manages bank transactions" on public.bank_transactions for all
-  using (hub_id = (select current_hub_id()) and (select has_hub_role('owner')))
-  with check (hub_id = (select current_hub_id()) and (select has_hub_role('owner')));
+  using (hub_id = (select current_hub_id()) and (select has_hub_role('owner'))
+         and (select bank_reconciliation_enabled()))
+  with check (hub_id = (select current_hub_id()) and (select has_hub_role('owner'))
+              and (select bank_reconciliation_enabled()));
 
 -- -----------------------------------------------------------------------------
 -- Functions
@@ -137,6 +176,7 @@ language sql stable security definer set search_path = public as $$
   where inst.id = p_installment_id
     and inst.hub_id = current_hub_id()
     and has_any_hub_role('{owner,admin}')
+    and bank_reconciliation_enabled()
     and not exists (select 1 from installments x where x.hub_id = b.hub_id and x.bank_transaction_id = b.id)
     and not exists (select 1 from payments     y where y.hub_id = b.hub_id and y.bank_transaction_id = b.id)
   order by name_similarity desc, abs(b.occurred_at::date - inst.due_date)
@@ -154,6 +194,9 @@ declare
 begin
   if _hub is null or not has_any_hub_role('{owner,admin}') then
     raise exception 'Only admins can reconcile payments';
+  end if;
+  if not bank_reconciliation_enabled() then
+    raise exception 'Bank reconciliation is not enabled for this hub';
   end if;
 
   select b.occurred_at, b.hub_id into _occurred, _tx_hub
@@ -185,6 +228,7 @@ language sql stable security definer set search_path = public as $$
   from bank_transactions b
   where b.hub_id = current_hub_id()
     and has_any_hub_role('{owner,admin}')
+    and bank_reconciliation_enabled()
     and b.kind = 'external'
     and b.amount > 0
     and b.occurred_at >= p_from and b.occurred_at < (p_to + 1)
@@ -193,6 +237,8 @@ language sql stable security definer set search_path = public as $$
   order by b.occurred_at;
 $$;
 
+revoke execute on function public.bank_reconciliation_enabled()        from public;
+grant  execute on function public.bank_reconciliation_enabled()        to anon, authenticated;
 revoke execute on function public.suggest_bank_matches(uuid, integer)  from public, anon;
 revoke execute on function public.confirm_bank_match(uuid, uuid)        from public, anon;
 revoke execute on function public.unreconciled_bank_credits(date, date) from public, anon;

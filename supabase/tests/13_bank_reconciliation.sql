@@ -2,16 +2,19 @@
 -- Bank reconciliation (module 2): a statement lands only in the hub that owns the
 -- account; refs are unique per (hub, account); candidates come only from the
 -- current hub, are never already matched, and are for owners/admins only;
--- evidence cannot cross hubs.
+-- evidence cannot cross hubs. Reconciliation is a per-hub switch only a platform
+-- admin flips: with it off the hub sees no ledger and the RPCs refuse.
 -- (confirm_bank_match's success path writes audit_logs: tested in module 8.)
 -- =============================================================================
 begin;
-select plan(12);
+select plan(18);
 
 \set hub_a '''aaaaaaaa-0000-0000-0000-000000000001'''
 \set hub_b '''bbbbbbbb-0000-0000-0000-000000000002'''
 \set admin_a   '''a0000000-0000-0000-0001-000000000011'''
 \set student_a '''a0000000-0000-0000-0001-000000000015'''
+\set admin_b   '''b0000000-0000-0000-0001-000000000011'''
+\set platform  '''77777777-0000-0000-0000-000000000077'''
 \set pa  '''a0000000-0000-0000-0002-000000000001'''
 \set pb  '''b0000000-0000-0000-0002-000000000001'''
 \set ea  '''a0000000-0000-0000-0004-000000000001'''
@@ -27,13 +30,17 @@ select plan(12);
 
 insert into hubs (id, slug, name, status) values
   (:hub_a, 'hub-a', 'Hub A', 'active'), (:hub_b, 'hub-b', 'Hub B', 'active');
-insert into hub_settings (hub_id, currency, locale, time_zone) values
-  (:hub_a, 'NGN', 'en-NG', 'Africa/Lagos'), (:hub_b, 'GHS', 'en-GH', 'Africa/Accra');
+insert into hub_settings (hub_id, currency, locale, time_zone, bank_reconciliation_enabled) values
+  (:hub_a, 'NGN', 'en-NG', 'Africa/Lagos', true), (:hub_b, 'GHS', 'en-GH', 'Africa/Accra', false);
 insert into auth.users (id, email, aud, role) values
   (:admin_a, 'admin@test.local', 'authenticated', 'authenticated'),
-  (:student_a, 'student@test.local', 'authenticated', 'authenticated');
+  (:student_a, 'student@test.local', 'authenticated', 'authenticated'),
+  (:admin_b, 'admin-b@test.local', 'authenticated', 'authenticated'),
+  (:platform, 'platform@test.local', 'authenticated', 'authenticated');
+insert into platform_admins (user_id) values (:platform);
 insert into hub_memberships (hub_id, user_id, role, status) values
-  (:hub_a, :admin_a, 'admin', 'active'), (:hub_a, :student_a, 'student', 'active');
+  (:hub_a, :admin_a, 'admin', 'active'), (:hub_a, :student_a, 'student', 'active'),
+  (:hub_b, :admin_b, 'owner', 'active');
 
 insert into programs (id, hub_id, program_name) values (:pa, :hub_a, 'P'), (:pb, :hub_b, 'P');
 insert into enrollments (id, hub_id, program_id, full_name, email, user_id) values
@@ -122,6 +129,30 @@ select is((select count(*)::int from bank_transactions) + (select count(*)::int 
 select is((select count(*)::int from suggest_bank_matches('a0000000-0000-0000-000b-000000000001'))
           + (select count(*)::int from unreconciled_bank_credits('2026-01-01', '2026-12-31')), 0,
           'a student gets nothing from the reconciliation functions (they had no role check before)');
+
+-- ---------------------------------------------------------------------------
+-- The per-hub switch: hub B is off
+-- ---------------------------------------------------------------------------
+select pg_temp.act_as(:admin_b, :hub_b);
+select is((select count(*)::int from bank_transactions) + (select count(*)::int from bank_accounts), 0,
+          'with reconciliation off, even the hub owner reads no bank accounts or transactions');
+select is((select count(*)::int from suggest_bank_matches('b0000000-0000-0000-000b-000000000001')), 0,
+          'with reconciliation off, there are no candidates');
+select throws_ok(format($$select confirm_bank_match(%L, %L)$$, 'b0000000-0000-0000-000b-000000000001', :tb1),
+                 'P0001', 'Bank reconciliation is not enabled for this hub',
+                 'with reconciliation off, a match cannot be confirmed');
+select throws_ok(format($$update hub_settings set bank_reconciliation_enabled = true where hub_id = %L$$, :hub_b),
+                 'P0001', 'Only a platform admin can switch bank reconciliation on or off',
+                 'a hub owner cannot switch reconciliation on');
+
+select pg_temp.act_as(:platform, :hub_b);
+update hub_settings set bank_reconciliation_enabled = true where hub_id = :hub_b;
+select pg_temp.act_as(:admin_b, :hub_b);
+select is((select count(*)::int from bank_transactions), 1,
+          'once a platform admin switches it on, the hub sees its own ledger');
+select pg_temp.act_as(:admin_a, :hub_a);
+select lives_ok($$update hub_settings set currency = 'NGN'$$,
+                'owners/admins still update the rest of their settings');
 select pg_temp.act_as_owner();
 
 select * from finish();

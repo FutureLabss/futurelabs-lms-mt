@@ -164,6 +164,7 @@ Other baseline objects
 12. New hubs default to the current ladder `{1,3,7,10,14,21,30,37,44,51,60}` + 14 (so the existing hub keeps it exactly).
 13. Pause thresholds stay fixed for every hub: warning from day 7, pause at 30+ days overdue and 7+ days after a day-7+ warning, guardian WhatsApp from day 30, nothing automated after day 90.
 14. `lesson_materials`: **dropped** with the v1 curriculum tables (2026-11-10).
+15. Bank reconciliation is a **per-hub switch** (2026-11-10): `hub_settings.bank_reconciliation_enabled`, off by default, changed only by a platform admin (or service role). Off: the hub reads no `bank_accounts`/`bank_transactions` and the reconciliation RPCs return nothing / refuse. Added to module 0006.
 
 ## App (steps 10–12)
 
@@ -179,6 +180,13 @@ Other baseline objects
 - Per-hub Vault secrets (`set_hub_secret`): `paystack_secret_key`, `twilio_account_sid`, `twilio_auth_token`, `twilio_whatsapp_number`, `resend_webhook_secret`.
 - Platform env (not per hub): `ROOT_DOMAIN`, `CRON_SECRET` (= Vault `crm_cron_secret`), `RESEND_API_KEY`, `EMAIL_FROM_ADDRESS`, `UNSUBSCRIBE_SECRET`, `PLATFORM_CONTACT_EMAIL`, `PLATFORM_NAME`, `GOOGLE_AI_KEY`. No longer read: `FRONTEND_URL`, `MARKETING_FROM`, `PAYMENTS_REPLY_TO`, `RESEND_WEBHOOK_SECRET`, `PAYSTACK_SECRET_KEY`, `TWILIO_*`.
 - Behaviour changes: daily jobs run at a fixed hub-local hour (same hour for Lagos; recurring reminders ~20 min earlier than the old 08:30); `send-notification` and `check-due-reminders` now need an owner/admin token, the service-role key or the cron secret (they accepted anyone before); new-enrolment alerts go to the hub's `contact_email` plus its owners (they went to two fixed addresses).
+
+## Platform onboarding (step 14)
+
+- Migration 0017: `platform_list_hubs`, `platform_create_hub` (hub + settings + owner invitation, one transaction), `platform_invite_owner`, `platform_set_hub_status`, `platform_update_hub_settings` (allow-listed keys only, including the reconciliation switch), `hub_secret_names` (service role). All check `is_platform_admin()` and are audited in the hub (`details.hub_id`).
+- Edge Function `hub-secrets`: owner or platform admin sets/clears a hub's Vault secret; GET reports which are set, never values.
+- `/platform/hubs` (`src/pages/admin/HubsPage.tsx`): create hub, invite/resend owner, status, settings (brand, money, certificate) and secrets. The Supabase fetch wrapper now keeps an explicit `x-hub-id` on the root domain so this page can address one hub.
+- Not built: a settings page **inside** a hub for its owner (RLS already lets owners/admins update their `hub_settings` row; the reconciliation column is guarded). Follow-up if owners should edit branding themselves.
 
 ## Open questions
 
@@ -203,7 +211,6 @@ From step 13 (code works as described; these are policy calls):
 
 - **App changes from module 3**: the public enrolment page must use `get_public_cohorts(slug)` (anonymous visitors cannot read `cohorts`; in production that list was always empty for them); `CurriculumBuilder.tsx` (v1, unused) goes.
 
-- **Which hubs see bank reconciliation in the app** is the owner's call (not decided by the schema: a hub without `bank_accounts` rows just has nothing to reconcile). Ask before exposing the page beyond the hubs that have data (step 14).
 
 - **After step 18 reconciles:** switch finance month bucketing (`get_finance_summary`, `get_enrollment_performance`, and `useMonthDetail` with them) from UTC to the hub's `time_zone`, in its own migration.
 
@@ -223,5 +230,6 @@ From step 13 (code works as described; these are policy calls):
 - Calendar tokens: old tokens were one per user; load each into the hub of that user's membership (old `hub_members.hub_id`).
 - Old `hub_invitations.hub_role = 'member'` carried no role: map pending ones to the role the inviter meant (likely `staff`) or drop them; old `is_demo` invitations are dropped with the demo rule.
 - Old `pending_admin_invites` had no hub: load each into the inviter's hub (`invited_by` → old `hub_members.hub_id`).
+- Switch bank reconciliation **on** for the existing hub (`bank_reconciliation_enabled = true`) in the data move; every other hub starts off.
 - Existing hub's settings for step 12: `branding = {name: 'FutureLabs', primary_color: '#F57F20', contact_email: 'support@futurelabs.ng', logo_path: '/certificates/futurelabs-logo.svg'}`, `certificate_template = {signatory_name: 'Udim Manasseh', signatory_title: 'Founder FutureLabs', signature_path: '/certificates/udim-manasseh-signature.png'}`, `payment_bank = {bank: 'Moniepoint MFB', account_name: 'Future Labs Ltd', account_number: '8288339819'}`, `currency 'NGN'`, `locale 'en-NG'`, `time_zone 'Africa/Lagos'` (values the old app hard-coded).
 - Storage: copy every object to `<hub_id>/<old path>` (assignment-submissions: `<hub_id>/<user_id>/…`) and rewrite the stored URLs (`enrollments.payment_evidence_url`, `pending_payments.evidence_url`, `assignment_submissions.file_url`/`image_url`, `staff_invoices.evidence_url`, photo field values).

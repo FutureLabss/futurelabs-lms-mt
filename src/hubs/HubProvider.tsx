@@ -36,6 +36,8 @@ export interface HubSettings {
   escalation_steps: number[];
   escalation_repeat_days: number | null;
   dropout_days: number;
+  /** platform-admin switch: bank statement import and matching for this hub */
+  bank_reconciliation_enabled: boolean;
 }
 
 interface HubContextValue {

@@ -40,9 +40,9 @@ select plan(30);
 
 insert into hubs (id, slug, name, status) values
   (:hub_a, 'hub-a', 'Hub A', 'active'), (:hub_b, 'hub-b', 'Hub B', 'active');
-insert into hub_settings (hub_id, currency, locale, time_zone, branding, dropout_days) values
-  (:hub_a, 'NGN', 'en-NG', 'Africa/Lagos', '{"name": "Hub A Academy"}', 21),
-  (:hub_b, 'GHS', 'en-GH', 'Africa/Accra', '{}', 21);
+insert into hub_settings (hub_id, currency, locale, time_zone, branding, dropout_days, bank_reconciliation_enabled) values
+  (:hub_a, 'NGN', 'en-NG', 'Africa/Lagos', '{"name": "Hub A Academy"}', 21, true),
+  (:hub_b, 'GHS', 'en-GH', 'Africa/Accra', '{}', 21, false);
 insert into auth.users (id, email, aud, role, raw_user_meta_data)
 select u, u::text || '@test.local', 'authenticated', 'authenticated', jsonb_build_object('full_name', 'User ' || right(u::text, 2))
 from unnest(array[:owner, :admin, :manager, :tutor, :student, :mkt, :dual, :s_drop, :s_att]::uuid[]) u;

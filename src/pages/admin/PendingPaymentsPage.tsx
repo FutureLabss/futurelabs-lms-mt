@@ -12,6 +12,7 @@ import { Label } from '@/components/ui/label';
 import { CheckCircle, XCircle, ExternalLink } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatMoney, hubLocale } from '@/lib/hubFormat';
+import { useHubSettings } from '@/hubs/HubProvider';
 
 interface BankMatch {
   id: string;
@@ -37,6 +38,7 @@ interface PendingPayment {
 }
 
 export default function PendingPaymentsPage() {
+  const reconciles = useHubSettings().bank_reconciliation_enabled;
   const queryClient = useQueryClient();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [approveTarget, setApproveTarget] = useState<PendingPayment | null>(null);
@@ -48,7 +50,7 @@ export default function PendingPaymentsPage() {
   const [bankLookup, setBankLookup] = useState<'idle' | 'searching' | 'none'>('idle');
 
   useEffect(() => {
-    if (!approveTarget) { setBankMatch(null); setBankLookup('idle'); return; }
+    if (!approveTarget || !reconciles) { setBankMatch(null); setBankLookup('idle'); return; }
     let cancelled = false;
     (async () => {
       setBankMatch(null); setBankLookup('searching');
@@ -81,7 +83,7 @@ export default function PendingPaymentsPage() {
       if (hit) setApproveDate(hit.occurred_at.slice(0, 10));
     })();
     return () => { cancelled = true; };
-  }, [approveTarget]);
+  }, [approveTarget, reconciles]);
 
   const { data: items = [], isLoading: loading } = usePendingPayments();
 

@@ -30,10 +30,11 @@ export const supabase = createClient<Database>(url, anonKey, {
     detectSessionInUrl: true,
   },
   global: {
-    fetch: (input, init = {}) => {
+    // On a hub host every call carries that hub. On the root domain there is none,
+    // except an explicit per-call header (the platform page configuring one hub).
+    fetch: (input: RequestInfo | URL, init: RequestInit = {}) => {
       const headers = new Headers(init.headers);
       if (activeHubId) headers.set('x-hub-id', activeHubId);
-      else headers.delete('x-hub-id');
       return fetch(input, { ...init, headers });
     },
   },
