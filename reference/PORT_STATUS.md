@@ -110,7 +110,7 @@ Other baseline objects
 |---|---|---|---|
 | type app_role | — | dropped | Replaced by `hub_memberships.role` text check |
 | view enrollments_needing_duplicate_review | 0002 | ported | Grouped per hub; `security_invoker` |
-| storage policies (14) | storage migration (after 0013) | todo | Paths start `<hub_id>/`. Anonymous callers may only INSERT, and only under the id of an existing non-suspended hub; all reads go through `current_hub_id()` (owner chose the recommended option) |
+| storage policies (14) + buckets | 0014 storage | tested | Buckets created in the migration (were dashboard-made), public as before, plus `branding`. Paths start `<hub_id>/`; anonymous insert-only under an open hub (decision 6); submissions `<hub_id>/<user_id>/…`; 'anyone updates student photos' narrowed to uploader/admins |
 | trigger on auth.users (`handle_new_user`) | 0002, 0013 | tested | Not in the dump (auth schema); recreated. 0013 adds the pending-admin-invite half |
 
 ## Edge Functions
@@ -169,6 +169,8 @@ Other baseline objects
 
 ## Follow-ups (scheduled, not blocking)
 
+- **Private receipts:** payment-evidence and payment-receipts are public buckets (as before). Move them to private buckets with signed URLs in the app.
+
 - **App/types from module 5**: `HubSettings` (src/hubs/HubProvider.tsx) gains `escalation_repeat_days`; `check-due-reminders` must call `overdue_escalations_due(p_hub_id)` per hub (forEachActiveHub) and use the hub's ladder for wording.
 
 - **App changes from module 3**: the public enrolment page must use `get_public_cohorts(slug)` (anonymous visitors cannot read `cohorts`; in production that list was always empty for them); `CurriculumBuilder.tsx` (v1, unused) goes.
@@ -193,3 +195,4 @@ Other baseline objects
 - Calendar tokens: old tokens were one per user; load each into the hub of that user's membership (old `hub_members.hub_id`).
 - Old `hub_invitations.hub_role = 'member'` carried no role: map pending ones to the role the inviter meant (likely `staff`) or drop them; old `is_demo` invitations are dropped with the demo rule.
 - Old `pending_admin_invites` had no hub: load each into the inviter's hub (`invited_by` → old `hub_members.hub_id`).
+- Storage: copy every object to `<hub_id>/<old path>` (assignment-submissions: `<hub_id>/<user_id>/…`) and rewrite the stored URLs (`enrollments.payment_evidence_url`, `pending_payments.evidence_url`, `assignment_submissions.file_url`/`image_url`, `staff_invoices.evidence_url`, photo field values).
