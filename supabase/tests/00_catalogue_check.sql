@@ -12,7 +12,7 @@ from pg_class c
 join pg_namespace n on n.oid = c.relnamespace
 where n.nspname = 'public'
   and c.relkind in ('r', 'p')
-  and c.relname not in ('hubs', 'platform_admins', 'profiles',
+  and c.relname not in ('hubs', 'platform_admins', 'platform_audit_logs', 'profiles',
                         'hub_settings', 'hub_counters');   -- PK is hub_id itself
 
 -- helper: attnum of hub_id per table
