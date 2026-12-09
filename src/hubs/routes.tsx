@@ -5,6 +5,7 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { Navigate, Outlet, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { AppLayout } from '@/components/layout/AppLayout';
+import { PlatformLayout } from '@/components/layout/PlatformLayout';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/lib/supabase';
 import { HubProvider, useHub, type HubRole } from '@/hubs/HubProvider';
@@ -28,6 +29,9 @@ const NotFound = lazy(() => import('@/pages/NotFound'));
 
 // --- platform admin (root domain) --------------------------------------------
 const HubsPage = lazy(() => import('@/pages/admin/HubsPage'));
+const PlatformJobsPage = lazy(() => import('@/pages/platform/PlatformJobsPage'));
+const PlatformAdminsPage = lazy(() => import('@/pages/platform/PlatformAdminsPage'));
+const PlatformAuditPage = lazy(() => import('@/pages/platform/PlatformAuditPage'));
 
 // --- hub pages ----------------------------------------------------------------
 const DropoutsPage = lazy(() => import('@/pages/admin/DropoutsPage'));
@@ -129,8 +133,13 @@ function RootRoutes() {
         <Route path="/set-password" element={<SetPasswordPage />} />
         <Route path="/hubs" element={<HubPickerPage />} />
         <Route path="/platform" element={<RequirePlatformAdmin />}>
-          <Route index element={<Navigate to="hubs" replace />} />
-          <Route path="hubs" element={<HubsPage />} />
+          <Route element={<PlatformLayout />}>
+            <Route index element={<Navigate to="hubs" replace />} />
+            <Route path="hubs" element={<HubsPage />} />
+            <Route path="jobs" element={<PlatformJobsPage />} />
+            <Route path="admins" element={<PlatformAdminsPage />} />
+            <Route path="audit" element={<PlatformAuditPage />} />
+          </Route>
         </Route>
         {/* links printed or emailed before hub hosts existed; each resolves its hub from the code/token */}
         <Route path="/certificate/:code" element={<CertificatePage />} />

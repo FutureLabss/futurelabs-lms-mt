@@ -125,7 +125,7 @@ export default function HubsPage() {
   ];
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6 p-4 sm:p-6">
+    <div>
       <PageHeader
         title="Hubs"
         description="Every school on the platform. A new hub starts as a trial with an owner invitation."
