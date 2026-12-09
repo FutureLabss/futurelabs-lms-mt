@@ -104,7 +104,7 @@ There are four distinct dates in play and conflating any two of them is how reve
 - One logical change per migration file — never bundle unrelated fixes
 - Name: `YYYYMMDDNNNNNN_snake_case_description.sql`
 - Every new table needs: `hub_id`, RLS enabled, hub-scoped policies, `set_hub_id_from_context()` trigger
-- Apply via MCP (`mcp__supabase__apply_migration`) not CLI unless explicitly asked
+- Apply to the local stack with the CLI (`npx supabase`; `db reset` re-applies every migration). This repo has no hosted project connected: the production link and the production MCP entry in `.mcp.json` were removed on purpose, so never re-link or re-add production. Add a staging project to `.mcp.json` (its own `project_ref`) when one exists.
 
 ### RLS policy structure
 ```sql
